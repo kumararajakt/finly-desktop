@@ -1,145 +1,144 @@
 import QtQuick
-import QtQuick.Controls as Controls
+import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
+import "../components"
 
-Kirigami.Dialog {
+Dialog {
     id: dialog
 
-    property int step: 0 // 0 = Review & Map, 1 = Preview
+    property int step: 0
     property string fileName: ""
     property var csvHeaders: []
     property var csvRows: []
     property string sampleText: ""
     property bool showSample: false
 
-    // Mapping Config
-    property string accountSource: "fixed"   // "fixed" | "column"
-    property string categorySource: "auto"   // "auto" | "column"
-    property string amountMode: "single"     // "single" | "double" | "type_column"
+    property string accountSource: "fixed"
+    property string categorySource: "auto"
+    property string amountMode: "single"
 
-    // Preview State
     property var mappedRows: []
     property string previewSearch: ""
-    property string previewFilter: "all"     // "all" | "expense" | "income"
+    property string previewFilter: "all"
 
-    title: i18n("Import Transactions (CSV)")
-    standardButtons: Kirigami.Dialog.NoButton
-    preferredWidth: Math.min(820, root.width - Kirigami.Units.largeSpacing * 2)
-    preferredHeight: Math.min(620, root.height - Kirigami.Units.largeSpacing * 2)
-    padding: Kirigami.Units.largeSpacing
+    title: qsTr("Import Transactions (CSV)")
+    modal: true
+    anchors.centerIn: Overlay.overlay
+    standardButtons: Dialog.NoButton
+    width: Math.min(820, Overlay.overlay ? Overlay.overlay.width - 32 : 820)
+    height: Math.min(620, Overlay.overlay ? Overlay.overlay.height - 48 : 620)
+    padding: FinlyTheme.largeSpacing
 
     FileDialog {
         id: csvOpenDialog
-        title: i18n("Select CSV Statement")
+        title: qsTr("Select CSV Statement")
         fileMode: FileDialog.OpenFile
-        nameFilters: [i18n("CSV Files (*.csv)"), i18n("All Files (*)")]
+        nameFilters: [qsTr("CSV Files (*.csv)"), qsTr("All Files (*)")]
         onAccepted: dialog.loadCsvFromPath(selectedFile.toString())
     }
 
     function pickAndLoadCsv() {
-        csvOpenDialog.open();
+        csvOpenDialog.open()
     }
 
     function loadCsvFromPath(path) {
-        if (!path || path.length === 0) return;
-        var res = CsvSvc.parseCsvFile(path);
+        if (!path || path.length === 0) return
+        var res = CsvSvc.parseCsvFile(path)
         if (!res.ok) {
-            root.showPassiveNotification(i18n("CSV Error: %1", res.error));
-            return;
+            root.showPassiveNotification(qsTr("CSV Error: %1").arg(res.error))
+            return
         }
-        fileName = res.fileName;
-        csvHeaders = res.headers;
-        csvRows = res.rows;
-        sampleText = res.sampleText;
-        step = 0;
+        fileName = res.fileName
+        csvHeaders = res.headers
+        csvRows = res.rows
+        sampleText = res.sampleText
+        step = 0
 
-        dateColCombo.model = csvHeaders;
-        payeeColCombo.model = csvHeaders;
-        notesColCombo.model = [""].concat(csvHeaders);
-        accountColCombo.model = csvHeaders;
-        fixedAccountCombo.model = Accounts.accountNames();
-        categoryColCombo.model = csvHeaders;
+        dateColCombo.model = csvHeaders
+        payeeColCombo.model = csvHeaders
+        notesColCombo.model = [""].concat(csvHeaders)
+        accountColCombo.model = csvHeaders
+        fixedAccountCombo.model = Accounts.accountNames()
+        categoryColCombo.model = csvHeaders
 
-        singleAmountColCombo.model = csvHeaders;
-        debitColCombo.model = csvHeaders;
-        creditColCombo.model = csvHeaders;
-        typeModeAmountColCombo.model = csvHeaders;
-        typeColCombo.model = csvHeaders;
+        singleAmountColCombo.model = csvHeaders
+        debitColCombo.model = csvHeaders
+        creditColCombo.model = csvHeaders
+        typeModeAmountColCombo.model = csvHeaders
+        typeColCombo.model = csvHeaders
 
-        // Auto-detect columns & amount mode
-        var hasDebit = -1;
-        var hasCredit = -1;
-        var hasTypeCol = -1;
+        var hasDebit = -1
+        var hasCredit = -1
+        var hasTypeCol = -1
         for (var i = 0; i < csvHeaders.length; ++i) {
-            var h = csvHeaders[i].toLowerCase();
-            if (h.indexOf("date") !== -1) dateColCombo.currentIndex = i;
-            if (h.indexOf("payee") !== -1 || h.indexOf("desc") !== -1 || h.indexOf("merchant") !== -1 || h.indexOf("narration") !== -1) payeeColCombo.currentIndex = i;
-            if (h.indexOf("note") !== -1 || h.indexOf("memo") !== -1 || h.indexOf("remark") !== -1) notesColCombo.currentIndex = i + 1;
-            if (h.indexOf("account") !== -1) accountColCombo.currentIndex = i;
-            if (h.indexOf("category") !== -1) categoryColCombo.currentIndex = i;
+            var h = csvHeaders[i].toLowerCase()
+            if (h.indexOf("date") !== -1) dateColCombo.currentIndex = i
+            if (h.indexOf("payee") !== -1 || h.indexOf("desc") !== -1 || h.indexOf("merchant") !== -1 || h.indexOf("narration") !== -1) payeeColCombo.currentIndex = i
+            if (h.indexOf("note") !== -1 || h.indexOf("memo") !== -1 || h.indexOf("remark") !== -1) notesColCombo.currentIndex = i + 1
+            if (h.indexOf("account") !== -1) accountColCombo.currentIndex = i
+            if (h.indexOf("category") !== -1) categoryColCombo.currentIndex = i
             if (h.indexOf("amount") !== -1 || h.indexOf("value") !== -1) {
-                singleAmountColCombo.currentIndex = i;
-                typeModeAmountColCombo.currentIndex = i;
+                singleAmountColCombo.currentIndex = i
+                typeModeAmountColCombo.currentIndex = i
             }
-            if (h.indexOf("debit") !== -1 || h.indexOf("withdrawal") !== -1 || h === "dr") hasDebit = i;
-            if (h.indexOf("credit") !== -1 || h.indexOf("deposit") !== -1 || h === "cr") hasCredit = i;
-            if (h === "type" || h.indexOf("dr/cr") !== -1 || h.indexOf("cr/dr") !== -1) hasTypeCol = i;
+            if (h.indexOf("debit") !== -1 || h.indexOf("withdrawal") !== -1 || h === "dr") hasDebit = i
+            if (h.indexOf("credit") !== -1 || h.indexOf("deposit") !== -1 || h === "cr") hasCredit = i
+            if (h === "type" || h.indexOf("dr/cr") !== -1 || h.indexOf("cr/dr") !== -1) hasTypeCol = i
         }
 
         if (hasDebit >= 0 && hasCredit >= 0) {
-            amountMode = "double";
-            debitColCombo.currentIndex = hasDebit;
-            creditColCombo.currentIndex = hasCredit;
+            amountMode = "double"
+            debitColCombo.currentIndex = hasDebit
+            creditColCombo.currentIndex = hasCredit
         } else if (hasTypeCol >= 0) {
-            amountMode = "type_column";
-            typeColCombo.currentIndex = hasTypeCol;
+            amountMode = "type_column"
+            typeColCombo.currentIndex = hasTypeCol
         } else {
-            amountMode = "single";
+            amountMode = "single"
         }
     }
 
     function parseNumber(val) {
-        var s = String(val || "").replace(/[^0-9.\-]/g, "");
-        return parseFloat(s) || 0.0;
+        var s = String(val || "").replace(/[^0-9.\-]/g, "")
+        return parseFloat(s) || 0.0
     }
 
     function buildPreviewRows() {
-        var out = [];
-        var dCol = dateColCombo.currentText;
-        var pCol = payeeColCombo.currentText;
-        var nCol = notesColCombo.currentText;
+        var out = []
+        var dCol = dateColCombo.currentText
+        var pCol = payeeColCombo.currentText
+        var nCol = notesColCombo.currentText
 
         for (var i = 0; i < csvRows.length; ++i) {
-            var r = csvRows[i];
-            var amt = 0.0;
+            var r = csvRows[i]
+            var amt = 0.0
 
             if (amountMode === "single") {
-                amt = parseNumber(r[singleAmountColCombo.currentText]);
-                if (invertSignCheck.checked) amt = -amt;
+                amt = parseNumber(r[singleAmountColCombo.currentText])
+                if (invertSignCheck.checked) amt = -amt
             } else if (amountMode === "double") {
-                var deb = Math.abs(parseNumber(r[debitColCombo.currentText]));
-                var cred = Math.abs(parseNumber(r[creditColCombo.currentText]));
-                amt = cred > 0 ? cred : (deb > 0 ? -deb : 0.0);
+                var deb = Math.abs(parseNumber(r[debitColCombo.currentText]))
+                var cred = Math.abs(parseNumber(r[creditColCombo.currentText]))
+                amt = cred > 0 ? cred : (deb > 0 ? -deb : 0.0)
             } else if (amountMode === "type_column") {
-                var rawA = Math.abs(parseNumber(r[typeModeAmountColCombo.currentText]));
-                var tVal = String(r[typeColCombo.currentText] || "").toLowerCase().trim();
-                var credList = creditIndField.text.toLowerCase().split(",");
-                var debList = debitIndField.text.toLowerCase().split(",");
-                var isCredit = credList.some(function(ind) { return ind.trim().length > 0 && tVal.indexOf(ind.trim()) !== -1; });
-                var isDebit = debList.some(function(ind) { return ind.trim().length > 0 && tVal.indexOf(ind.trim()) !== -1; });
-                amt = isCredit && !isDebit ? rawA : -rawA;
+                var rawA = Math.abs(parseNumber(r[typeModeAmountColCombo.currentText]))
+                var tVal = String(r[typeColCombo.currentText] || "").toLowerCase().trim()
+                var credList = creditIndField.text.toLowerCase().split(",")
+                var debList = debitIndField.text.toLowerCase().split(",")
+                var isCredit = credList.some(function(ind) { return ind.trim().length > 0 && tVal.indexOf(ind.trim()) !== -1 })
+                var isDebit = debList.some(function(ind) { return ind.trim().length > 0 && tVal.indexOf(ind.trim()) !== -1 })
+                amt = isCredit && !isDebit ? rawA : -rawA
             }
 
-            var payee = String(r[pCol] || "Imported").trim();
-            var notes = nCol.length > 0 ? String(r[nCol] || "").trim() : "";
+            var payee = String(r[pCol] || "Imported").trim()
+            var notes = nCol.length > 0 ? String(r[nCol] || "").trim() : ""
             var acc = accountSource === "column"
                 ? String(r[accountColCombo.currentText] || "Checking").trim()
-                : (fixedAccountCombo.currentText || "Checking");
+                : (fixedAccountCombo.currentText || "Checking")
             var cat = categorySource === "column"
                 ? (String(r[categoryColCombo.currentText] || "").trim() || CsvSvc.guessCategory(payee, notes))
-                : CsvSvc.guessCategory(payee, notes);
+                : CsvSvc.guessCategory(payee, notes)
 
             out.push({
                 id: "imp-" + i,
@@ -154,77 +153,78 @@ Kirigami.Dialog {
                 type: amt >= 0 ? "income" : "expense",
                 status: statusCombo.currentValue,
                 notes: notes
-            });
+            })
         }
-        mappedRows = out;
-        step = 1;
+        mappedRows = out
+        step = 1
     }
 
     function filteredPreviewRows() {
-        var q = previewSearch.toLowerCase().trim();
+        var q = previewSearch.toLowerCase().trim()
         return mappedRows.filter(function(r) {
-            if (previewFilter === "expense" && r.amount >= 0) return false;
-            if (previewFilter === "income" && r.amount < 0) return false;
+            if (previewFilter === "expense" && r.amount >= 0) return false
+            if (previewFilter === "income" && r.amount < 0) return false
             if (q.length > 0) {
                 return r.payee.toLowerCase().indexOf(q) !== -1
                     || r.category.toLowerCase().indexOf(q) !== -1
-                    || r.account.toLowerCase().indexOf(q) !== -1;
+                    || r.account.toLowerCase().indexOf(q) !== -1
             }
-            return true;
-        });
+            return true
+        })
     }
 
     Connections {
         target: AiSvc
         function onBatchCategorized(categoryById, error) {
             if (error && error.length > 0) {
-                root.showPassiveNotification(i18n("AI Categorize Error: %1", error));
-                return;
+                root.showPassiveNotification(qsTr("AI Categorize Error: %1").arg(error))
+                return
             }
-            var copy = dialog.mappedRows.slice();
+            var copy = dialog.mappedRows.slice()
             for (var i = 0; i < copy.length; ++i) {
-                var cat = categoryById[copy[i].id];
+                var cat = categoryById[copy[i].id]
                 if (cat && cat.length > 0) {
-                    copy[i].category = cat;
-                    copy[i].categoryColor = Categories.colorForCategory(cat);
+                    copy[i].category = cat
+                    copy[i].categoryColor = Categories.colorForCategory(cat)
                 }
             }
-            dialog.mappedRows = copy;
-            root.showPassiveNotification(i18n("AI categorization complete"));
+            dialog.mappedRows = copy
+            root.showPassiveNotification(qsTr("AI categorization complete"))
         }
     }
 
     ColumnLayout {
-        spacing: Kirigami.Units.mediumSpacing
+        anchors.fill: parent
+        spacing: FinlyTheme.mediumSpacing
 
         // Header Stepper & File Picker
         RowLayout {
             Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
+            spacing: FinlyTheme.smallSpacing
 
-            Controls.Button {
-                text: i18n("1. Review & Map")
+            Button {
+                text: qsTr("1. Review & Map")
                 checkable: true
                 checked: dialog.step === 0
                 onClicked: dialog.step = 0
             }
-            Controls.Button {
-                text: i18n("2. Preview (%1)", dialog.mappedRows.length)
+            Button {
+                text: qsTr("2. Preview (%1)").arg(dialog.mappedRows.length)
                 checkable: true
                 enabled: dialog.csvRows.length > 0
                 checked: dialog.step === 1
                 onClicked: dialog.buildPreviewRows()
             }
             Item { Layout.fillWidth: true }
-            Controls.Button {
-                text: dialog.fileName.length > 0 ? dialog.fileName : i18n("Choose CSV File...")
-                icon.name: "document-open"
+            Button {
+                text: dialog.fileName.length > 0 ? dialog.fileName : qsTr("Choose CSV File...")
+                icon.source: FinlyTheme.icon("document-open")
                 onClicked: dialog.pickAndLoadCsv()
             }
         }
 
         // Step 1: Review & Map
-        Controls.ScrollView {
+        ScrollView {
             visible: dialog.step === 0
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -233,17 +233,17 @@ Kirigami.Dialog {
 
             ColumnLayout {
                 width: parent.width
-                spacing: Kirigami.Units.mediumSpacing
+                spacing: FinlyTheme.mediumSpacing
 
-                Kirigami.PlaceholderMessage {
+                AppPlaceholder {
                     visible: dialog.csvRows.length === 0
                     Layout.fillWidth: true
-                    Layout.topMargin: Kirigami.Units.gridUnit * 3
-                    icon.name: "document-import"
-                    text: i18n("Select a CSV bank statement")
-                    helpfulAction: Kirigami.Action {
-                        text: i18n("Choose CSV File...")
-                        icon.name: "document-open"
+                    Layout.topMargin: FinlyTheme.gridUnit * 3
+                    iconName: "document-import"
+                    text: qsTr("Select a CSV bank statement")
+                    helpfulAction: Action {
+                        text: qsTr("Choose CSV File...")
+                        icon.source: FinlyTheme.icon("document-open")
                         onTriggered: dialog.pickAndLoadCsv()
                     }
                 }
@@ -251,21 +251,21 @@ Kirigami.Dialog {
                 ColumnLayout {
                     visible: dialog.csvRows.length > 0
                     Layout.fillWidth: true
-                    spacing: Kirigami.Units.mediumSpacing
+                    spacing: FinlyTheme.mediumSpacing
 
                     RowLayout {
-                        Controls.Label { text: i18n("Loaded %1 rows from %2", dialog.csvRows.length, dialog.fileName); font.bold: true }
-                        Controls.ToolButton {
-                            text: dialog.showSample ? i18n("Hide sample") : i18n("Show sample")
+                        Label { text: qsTr("Loaded %1 rows from %2").arg(dialog.csvRows.length).arg(dialog.fileName); font.bold: true }
+                        ToolButton {
+                            text: dialog.showSample ? qsTr("Hide sample") : qsTr("Show sample")
                             onClicked: dialog.showSample = !dialog.showSample
                         }
                     }
 
-                    Kirigami.AbstractCard {
+                    AppCard {
                         visible: dialog.showSample && dialog.csvHeaders.length > 0
                         Layout.fillWidth: true
 
-                        contentItem: Controls.ScrollView {
+                        contentItem: ScrollView {
                             Layout.fillWidth: true
                             implicitHeight: Math.min(180, sampleTableCol.implicitHeight + 8)
                             clip: true
@@ -275,10 +275,10 @@ Kirigami.Dialog {
                                 spacing: 0
 
                                 RowLayout {
-                                    spacing: Kirigami.Units.mediumSpacing
+                                    spacing: FinlyTheme.mediumSpacing
                                     Repeater {
                                         model: dialog.csvHeaders
-                                        delegate: Controls.Label {
+                                        delegate: Label {
                                             required property string modelData
                                             Layout.preferredWidth: 130
                                             text: modelData
@@ -289,8 +289,7 @@ Kirigami.Dialog {
                                     }
                                 }
 
-                                Kirigami.Separator {
-                                    Layout.fillWidth: true
+                                AppSeparator {
                                     Layout.topMargin: 4
                                     Layout.bottomMargin: 4
                                 }
@@ -303,10 +302,10 @@ Kirigami.Dialog {
                                         spacing: 0
 
                                         RowLayout {
-                                            spacing: Kirigami.Units.mediumSpacing
+                                            spacing: FinlyTheme.mediumSpacing
                                             Repeater {
                                                 model: dialog.csvHeaders
-                                                delegate: Controls.Label {
+                                                delegate: Label {
                                                     required property string modelData
                                                     Layout.preferredWidth: 130
                                                     text: String(sampleRowDelegate.modelData[modelData] || "")
@@ -317,8 +316,7 @@ Kirigami.Dialog {
                                             }
                                         }
 
-                                        Kirigami.Separator {
-                                            Layout.fillWidth: true
+                                        AppSeparator {
                                             Layout.topMargin: 3
                                             Layout.bottomMargin: 3
                                             opacity: 0.4
@@ -330,159 +328,171 @@ Kirigami.Dialog {
                     }
 
                     // Core Column Mapping
-                    Kirigami.FormLayout {
+                    GridLayout {
                         Layout.fillWidth: true
+                        columns: 2
+                        columnSpacing: FinlyTheme.mediumSpacing
+                        rowSpacing: FinlyTheme.smallSpacing
 
-                        Controls.ComboBox { id: dateColCombo; Kirigami.FormData.label: i18n("Date Column:") }
-                        Controls.ComboBox {
+                        Label { text: qsTr("Date Column:") }
+                        ComboBox { id: dateColCombo; Layout.fillWidth: true }
+
+                        Label { text: qsTr("Date Format:") }
+                        ComboBox {
                             id: dateFormatCombo
-                            Kirigami.FormData.label: i18n("Date Format:")
+                            Layout.fillWidth: true
                             textRole: "label"
                             valueRole: "id"
                             model: [
-                                { id: "auto", label: i18n("Auto-detect") },
+                                { id: "auto", label: qsTr("Auto-detect") },
                                 { id: "YYYY-MM-DD", label: "YYYY-MM-DD" },
                                 { id: "DD/MM/YYYY", label: "DD/MM/YYYY" },
                                 { id: "MM/DD/YYYY", label: "MM/DD/YYYY" }
                             ]
                         }
-                        Controls.ComboBox { id: payeeColCombo; Kirigami.FormData.label: i18n("Payee Column:") }
-                        Controls.ComboBox { id: notesColCombo; Kirigami.FormData.label: i18n("Notes Column:") }
 
-                        // Account Source Radios
+                        Label { text: qsTr("Payee Column:") }
+                        ComboBox { id: payeeColCombo; Layout.fillWidth: true }
+
+                        Label { text: qsTr("Notes Column:") }
+                        ComboBox { id: notesColCombo; Layout.fillWidth: true }
+
+                        Label { text: qsTr("Account Source:") }
                         RowLayout {
-                            Kirigami.FormData.label: i18n("Account Source:")
-                            Controls.RadioButton {
-                                text: i18n("Specific Account")
+                            RadioButton {
+                                text: qsTr("Specific Account")
                                 checked: dialog.accountSource === "fixed"
                                 onClicked: dialog.accountSource = "fixed"
                             }
-                            Controls.RadioButton {
-                                text: i18n("From CSV Column")
+                            RadioButton {
+                                text: qsTr("From CSV Column")
                                 checked: dialog.accountSource === "column"
                                 onClicked: dialog.accountSource = "column"
                             }
                         }
-                        Controls.ComboBox {
-                            id: fixedAccountCombo
-                            visible: dialog.accountSource === "fixed"
-                            Kirigami.FormData.label: i18n("Target Account:")
-                        }
-                        Controls.ComboBox {
-                            id: accountColCombo
-                            visible: dialog.accountSource === "column"
-                            Kirigami.FormData.label: i18n("Account Column:")
-                        }
 
-                        // Category Source Radios
+                        Label { visible: dialog.accountSource === "fixed"; text: qsTr("Target Account:") }
+                        ComboBox { id: fixedAccountCombo; visible: dialog.accountSource === "fixed"; Layout.fillWidth: true }
+
+                        Label { visible: dialog.accountSource === "column"; text: qsTr("Account Column:") }
+                        ComboBox { id: accountColCombo; visible: dialog.accountSource === "column"; Layout.fillWidth: true }
+
+                        Label { text: qsTr("Category Source:") }
                         RowLayout {
-                            Kirigami.FormData.label: i18n("Category Source:")
-                            Controls.RadioButton {
-                                text: i18n("Smart Auto")
+                            RadioButton {
+                                text: qsTr("Smart Auto")
                                 checked: dialog.categorySource === "auto"
                                 onClicked: dialog.categorySource = "auto"
                             }
-                            Controls.RadioButton {
-                                text: i18n("CSV Column")
+                            RadioButton {
+                                text: qsTr("CSV Column")
                                 checked: dialog.categorySource === "column"
                                 onClicked: dialog.categorySource = "column"
                             }
                         }
-                        Controls.ComboBox {
-                            id: categoryColCombo
-                            visible: dialog.categorySource === "column"
-                            Kirigami.FormData.label: i18n("Category Column:")
-                        }
 
-                        Controls.ComboBox {
+                        Label { visible: dialog.categorySource === "column"; text: qsTr("Category Column:") }
+                        ComboBox { id: categoryColCombo; visible: dialog.categorySource === "column"; Layout.fillWidth: true }
+
+                        Label { text: qsTr("Default Status:") }
+                        ComboBox {
                             id: statusCombo
-                            Kirigami.FormData.label: i18n("Default Status:")
+                            Layout.fillWidth: true
                             textRole: "label"
                             valueRole: "id"
                             model: [
-                                { id: "cleared", label: i18n("Cleared") },
-                                { id: "pending", label: i18n("Pending") },
-                                { id: "reconciled", label: i18n("Reconciled") }
+                                { id: "cleared", label: qsTr("Cleared") },
+                                { id: "pending", label: qsTr("Pending") },
+                                { id: "reconciled", label: qsTr("Reconciled") }
                             ]
                         }
                     }
 
-                    // Amount Mapping Modes (matches Tauri 3-mode selector)
-                    Kirigami.AbstractCard {
+                    // Amount Mapping Modes
+                    AppCard {
                         Layout.fillWidth: true
                         contentItem: ColumnLayout {
-                            spacing: Kirigami.Units.smallSpacing
+                            spacing: FinlyTheme.smallSpacing
 
                             RowLayout {
                                 Layout.fillWidth: true
-                                Controls.Label { Layout.fillWidth: true; text: i18n("Amount Mapping"); font.bold: true }
-                                Controls.Button {
-                                    text: i18n("Single Column")
+                                Label { Layout.fillWidth: true; text: qsTr("Amount Mapping"); font.bold: true }
+                                Button {
+                                    text: qsTr("Single Column")
                                     checkable: true
                                     checked: dialog.amountMode === "single"
                                     onClicked: dialog.amountMode = "single"
                                 }
-                                Controls.Button {
-                                    text: i18n("Debit / Credit")
+                                Button {
+                                    text: qsTr("Debit / Credit")
                                     checkable: true
                                     checked: dialog.amountMode === "double"
                                     onClicked: dialog.amountMode = "double"
                                 }
-                                Controls.Button {
-                                    text: i18n("Type Column")
+                                Button {
+                                    text: qsTr("Type Column")
                                     checkable: true
                                     checked: dialog.amountMode === "type_column"
                                     onClicked: dialog.amountMode = "type_column"
                                 }
                             }
 
-                            // Single Column Mode
-                            Kirigami.FormLayout {
+                            GridLayout {
                                 visible: dialog.amountMode === "single"
                                 Layout.fillWidth: true
-                                Controls.ComboBox { id: singleAmountColCombo; Kirigami.FormData.label: i18n("Amount Column:") }
-                                Controls.CheckBox { id: invertSignCheck; text: i18n("Invert sign (positive values are expenses)") }
+                                columns: 2
+                                columnSpacing: FinlyTheme.mediumSpacing
+                                rowSpacing: FinlyTheme.smallSpacing
+
+                                Label { text: qsTr("Amount Column:") }
+                                ComboBox { id: singleAmountColCombo; Layout.fillWidth: true }
+                                Item {}
+                                CheckBox { id: invertSignCheck; text: qsTr("Invert sign (positive values are expenses)") }
                             }
 
-                            // Double Column (Debit / Credit) Mode
-                            Kirigami.FormLayout {
+                            GridLayout {
                                 visible: dialog.amountMode === "double"
                                 Layout.fillWidth: true
-                                Controls.ComboBox { id: debitColCombo; Kirigami.FormData.label: i18n("Debit / Withdrawal Column:") }
-                                Controls.ComboBox { id: creditColCombo; Kirigami.FormData.label: i18n("Credit / Deposit Column:") }
+                                columns: 2
+                                columnSpacing: FinlyTheme.mediumSpacing
+                                rowSpacing: FinlyTheme.smallSpacing
+
+                                Label { text: qsTr("Debit / Withdrawal Column:") }
+                                ComboBox { id: debitColCombo; Layout.fillWidth: true }
+                                Label { text: qsTr("Credit / Deposit Column:") }
+                                ComboBox { id: creditColCombo; Layout.fillWidth: true }
                             }
 
-                            // Type Column Mode
-                            Kirigami.FormLayout {
+                            GridLayout {
                                 visible: dialog.amountMode === "type_column"
                                 Layout.fillWidth: true
-                                Controls.ComboBox { id: typeModeAmountColCombo; Kirigami.FormData.label: i18n("Amount Column:") }
-                                Controls.ComboBox { id: typeColCombo; Kirigami.FormData.label: i18n("Dr/Cr Type Column:") }
-                                Controls.TextField {
-                                    id: creditIndField
-                                    Kirigami.FormData.label: i18n("Credit Indicators:")
-                                    text: "credit,cr,deposit,income"
-                                }
-                                Controls.TextField {
-                                    id: debitIndField
-                                    Kirigami.FormData.label: i18n("Debit Indicators:")
-                                    text: "debit,dr,withdrawal,expense"
-                                }
+                                columns: 2
+                                columnSpacing: FinlyTheme.mediumSpacing
+                                rowSpacing: FinlyTheme.smallSpacing
+
+                                Label { text: qsTr("Amount Column:") }
+                                ComboBox { id: typeModeAmountColCombo; Layout.fillWidth: true }
+                                Label { text: qsTr("Dr/Cr Type Column:") }
+                                ComboBox { id: typeColCombo; Layout.fillWidth: true }
+                                Label { text: qsTr("Credit Indicators:") }
+                                TextField { id: creditIndField; Layout.fillWidth: true; text: "credit,cr,deposit,income" }
+                                Label { text: qsTr("Debit Indicators:") }
+                                TextField { id: debitIndField; Layout.fillWidth: true; text: "debit,dr,withdrawal,expense" }
                             }
                         }
                     }
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: Kirigami.Units.smallSpacing
+                        spacing: FinlyTheme.smallSpacing
                         Item { Layout.fillWidth: true }
-                        Controls.Button {
-                            text: i18n("Cancel")
-                            icon.name: "dialog-cancel"
+                        Button {
+                            text: qsTr("Cancel")
+                            icon.source: FinlyTheme.icon("dialog-cancel")
                             onClicked: dialog.close()
                         }
-                        Controls.Button {
-                            text: i18n("Continue to Preview →")
+                        Button {
+                            text: qsTr("Continue to Preview →")
                             highlighted: true
                             onClicked: dialog.buildPreviewRows()
                         }
@@ -496,52 +506,52 @@ Kirigami.Dialog {
             visible: dialog.step === 1
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: Kirigami.Units.smallSpacing
+            spacing: FinlyTheme.smallSpacing
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Kirigami.Units.smallSpacing
+                spacing: FinlyTheme.smallSpacing
 
-                Kirigami.SearchField {
+                AppSearchField {
                     Layout.fillWidth: true
-                    placeholderText: i18n("Search preview records...")
+                    placeholderText: qsTr("Search preview records...")
                     onTextChanged: dialog.previewSearch = text
                 }
 
-                Controls.Button {
-                    text: i18n("All")
+                Button {
+                    text: qsTr("All")
                     checkable: true
                     checked: dialog.previewFilter === "all"
                     onClicked: dialog.previewFilter = "all"
                 }
-                Controls.Button {
-                    text: i18n("Expense")
+                Button {
+                    text: qsTr("Expense")
                     checkable: true
                     checked: dialog.previewFilter === "expense"
                     onClicked: dialog.previewFilter = "expense"
                 }
-                Controls.Button {
-                    text: i18n("Income")
+                Button {
+                    text: qsTr("Income")
                     checkable: true
                     checked: dialog.previewFilter === "income"
                     onClicked: dialog.previewFilter = "income"
                 }
 
-                Controls.Button {
+                Button {
                     visible: SettingsMgr.aiEnabled
-                    text: i18n("AI Smart Categorize")
-                    icon.name: "quickopen"
+                    text: qsTr("AI Smart Categorize")
+                    icon.source: FinlyTheme.icon("quickopen")
                     enabled: !AiSvc.busy && dialog.mappedRows.length > 0
                     onClicked: {
                         var batch = dialog.mappedRows.map(function(r) {
-                            return { id: r.id, payee: r.payee, notes: r.notes };
-                        });
-                        AiSvc.smartCategorizeBatch(batch);
+                            return { id: r.id, payee: r.payee, notes: r.notes }
+                        })
+                        AiSvc.smartCategorizeBatch(batch)
                     }
                 }
             }
 
-            Controls.ScrollView {
+            ScrollView {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
@@ -551,45 +561,45 @@ Kirigami.Dialog {
                     delegate: RowLayout {
                         required property var modelData
                         width: ListView.view.width
-                        spacing: Kirigami.Units.smallSpacing
+                        spacing: FinlyTheme.smallSpacing
 
-                        Controls.CheckBox {
+                        CheckBox {
                             checked: modelData.selected
                             onToggled: {
-                                var copy = dialog.mappedRows.slice();
+                                var copy = dialog.mappedRows.slice()
                                 for (var i = 0; i < copy.length; ++i) {
                                     if (copy[i].id === modelData.id) {
-                                        copy[i].selected = checked;
-                                        break;
+                                        copy[i].selected = checked
+                                        break
                                     }
                                 }
-                                dialog.mappedRows = copy;
+                                dialog.mappedRows = copy
                             }
                         }
-                        Controls.Label { text: modelData.date; Layout.preferredWidth: 85; font.pixelSize: 11 }
-                        Controls.Label { text: modelData.payee; Layout.fillWidth: true; elide: Text.ElideRight }
-                        Controls.Label { text: modelData.account; Layout.preferredWidth: 100; font.pixelSize: 11; opacity: 0.75; elide: Text.ElideRight }
-                        Controls.ComboBox {
+                        Label { text: modelData.date; Layout.preferredWidth: 85; font.pixelSize: 11 }
+                        Label { text: modelData.payee; Layout.fillWidth: true; elide: Text.ElideRight }
+                        Label { text: modelData.account; Layout.preferredWidth: 100; font.pixelSize: 11; opacity: 0.75; elide: Text.ElideRight }
+                        ComboBox {
                             Layout.preferredWidth: 130
                             model: Categories.categoryNames()
                             currentIndex: Math.max(0, Categories.categoryNames().indexOf(modelData.category))
                             onActivated: {
-                                var copy = dialog.mappedRows.slice();
+                                var copy = dialog.mappedRows.slice()
                                 for (var i = 0; i < copy.length; ++i) {
                                     if (copy[i].id === modelData.id) {
-                                        copy[i].category = currentText;
-                                        copy[i].categoryColor = Categories.colorForCategory(currentText);
-                                        break;
+                                        copy[i].category = currentText
+                                        copy[i].categoryColor = Categories.colorForCategory(currentText)
+                                        break
                                     }
                                 }
-                                dialog.mappedRows = copy;
+                                dialog.mappedRows = copy
                             }
                         }
-                        Controls.Label {
+                        Label {
                             text: root.formatMoney(modelData.amount)
                             Layout.preferredWidth: 90
                             font.bold: true
-                            color: modelData.amount >= 0 ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.negativeTextColor
+                            color: modelData.amount >= 0 ? FinlyTheme.positiveTextColor : FinlyTheme.negativeTextColor
                         }
                     }
                 }
@@ -597,25 +607,25 @@ Kirigami.Dialog {
 
             RowLayout {
                 Layout.fillWidth: true
-                Controls.Button {
-                    text: i18n("← Back to Mapping")
+                Button {
+                    text: qsTr("← Back to Mapping")
                     onClicked: dialog.step = 0
                 }
                 Item { Layout.fillWidth: true }
-                Controls.Button {
-                    text: i18n("Cancel")
-                    icon.name: "dialog-cancel"
+                Button {
+                    text: qsTr("Cancel")
+                    icon.source: FinlyTheme.icon("dialog-cancel")
                     onClicked: dialog.close()
                 }
-                Controls.Button {
-                    text: i18n("Import %1 Transactions", dialog.mappedRows.filter(function(r) { return r.selected; }).length)
-                    icon.name: "dialog-ok-apply"
+                Button {
+                    text: qsTr("Import %1 Transactions").arg(dialog.mappedRows.filter(function(r) { return r.selected }).length)
+                    icon.source: FinlyTheme.icon("dialog-ok-apply")
                     highlighted: true
                     onClicked: {
-                        var toImport = dialog.mappedRows.filter(function(r) { return r.selected; });
-                        var count = Transactions.importTransactions(toImport);
-                        root.showPassiveNotification(i18n("Imported %1 transactions", count));
-                        dialog.close();
+                        var toImport = dialog.mappedRows.filter(function(r) { return r.selected })
+                        var count = Transactions.importTransactions(toImport)
+                        root.showPassiveNotification(qsTr("Imported %1 transactions").arg(count))
+                        dialog.close()
                     }
                 }
             }

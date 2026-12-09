@@ -1,34 +1,33 @@
 import QtQuick
-import QtQuick.Controls as Controls
+import QtQuick.Controls
 import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
+import "../components"
 
-Kirigami.Dialog {
+AppDialog {
     id: dialog
 
-    property string loanType: "lent" // "lent" | "borrowed"
+    property string loanType: "lent"
 
-    title: i18n("New Loan Record")
-    standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+    title: qsTr("New Loan Record")
+    standardButtons: Dialog.Ok | Dialog.Cancel
     preferredWidth: 460
-    padding: Kirigami.Units.largeSpacing
 
     onOpened: {
-        loanType = "lent";
-        contactField.text = "";
-        amountField.text = "";
-        accountCombo.model = Accounts.accountNames();
-        accountCombo.currentIndex = 0;
-        startDateField.text = Qt.formatDate(new Date(), "yyyy-MM-dd");
-        dueDateField.text = "";
-        notesField.text = "";
-        contactField.forceActiveFocus();
+        loanType = "lent"
+        contactField.text = ""
+        amountField.text = ""
+        accountCombo.model = Accounts.accountNames()
+        accountCombo.currentIndex = 0
+        startDateField.text = Qt.formatDate(new Date(), "yyyy-MM-dd")
+        dueDateField.text = ""
+        notesField.text = ""
+        contactField.forceActiveFocus()
     }
 
     onAccepted: {
-        var contact = contactField.text.trim();
-        var amt = parseFloat(amountField.text) || 0.0;
-        if (contact.length === 0 || amt <= 0) return;
+        var contact = contactField.text.trim()
+        var amt = parseFloat(amountField.text) || 0.0
+        if (contact.length === 0 || amt <= 0) return
         Loans.addLoan(
             contact,
             loanType,
@@ -37,77 +36,77 @@ Kirigami.Dialog {
             startDateField.text.trim(),
             dueDateField.text.trim(),
             notesField.text.trim()
-        );
+        )
     }
 
-    ColumnLayout {
-        spacing: Kirigami.Units.mediumSpacing
-
+    bodyContent: [
         RowLayout {
             Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
+            spacing: FinlyTheme.smallSpacing
 
-            Controls.Button {
+            Button {
                 Layout.fillWidth: true
-                text: i18n("I Lent Money")
+                text: qsTr("I Lent Money")
                 checkable: true
                 checked: dialog.loanType === "lent"
                 onClicked: dialog.loanType = "lent"
             }
-            Controls.Button {
+            Button {
                 Layout.fillWidth: true
-                text: i18n("I Borrowed Money")
+                text: qsTr("I Borrowed Money")
                 checkable: true
                 checked: dialog.loanType === "borrowed"
                 onClicked: dialog.loanType = "borrowed"
             }
-        }
+        },
 
-        Kirigami.FormLayout {
+        GridLayout {
             Layout.fillWidth: true
-            wideMode: root.isWidescreen
+            columns: 2
+            columnSpacing: FinlyTheme.mediumSpacing
+            rowSpacing: FinlyTheme.mediumSpacing
 
-            Controls.TextField {
+            Label { text: qsTr("Contact Name:") }
+            TextField {
                 id: contactField
-                Kirigami.FormData.label: i18n("Contact Name:")
                 Layout.fillWidth: true
-                placeholderText: i18n("e.g. Alex, Bob, Sarah")
+                placeholderText: qsTr("e.g. Alex, Bob, Sarah")
             }
 
-            Controls.TextField {
+            Label { text: qsTr("Amount (%1):").arg(SettingsMgr.currencySymbol) }
+            TextField {
                 id: amountField
-                Kirigami.FormData.label: i18n("Amount (%1):", SettingsMgr.currencySymbol)
                 Layout.fillWidth: true
                 placeholderText: "0.00"
                 validator: DoubleValidator { bottom: 0.01 }
             }
 
-            Controls.ComboBox {
+            Label { text: qsTr("Account:") }
+            ComboBox {
                 id: accountCombo
-                Kirigami.FormData.label: i18n("Account:")
                 Layout.fillWidth: true
             }
 
-            Controls.TextField {
+            Label { text: qsTr("Start Date:") }
+            TextField {
                 id: startDateField
-                Kirigami.FormData.label: i18n("Start Date:")
                 Layout.fillWidth: true
                 placeholderText: "YYYY-MM-DD"
             }
 
-            Controls.TextField {
+            Label { text: qsTr("Due Date (Optional):") }
+            TextField {
                 id: dueDateField
-                Kirigami.FormData.label: i18n("Due Date (Optional):")
                 Layout.fillWidth: true
                 placeholderText: "YYYY-MM-DD"
             }
 
-            Controls.TextField {
+            Label { text: qsTr("Notes:") }
+            TextField {
                 id: notesField
-                Kirigami.FormData.label: i18n("Notes:")
                 Layout.fillWidth: true
-                placeholderText: i18n("e.g. Concert tickets, trip split")
+                placeholderText: qsTr("e.g. Concert tickets, trip split")
             }
         }
-    }
+    ]
 }

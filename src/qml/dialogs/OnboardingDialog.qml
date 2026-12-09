@@ -1,75 +1,70 @@
 import QtQuick
-import QtQuick.Controls as Controls
+import QtQuick.Controls
 import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
+import "../components"
 
-Kirigami.Dialog {
+AppDialog {
     id: dialog
 
-    title: i18n("Welcome to Finly")
-    standardButtons: Kirigami.Dialog.NoButton
-    closePolicy: Controls.Popup.NoAutoClose
-    modal: true
-    preferredWidth: Math.min(420, root.width - Kirigami.Units.largeSpacing * 2)
-    maximumWidth: 440
-    padding: Kirigami.Units.largeSpacing
+    title: qsTr("Welcome to Finly")
+    standardButtons: Dialog.NoButton
+    closePolicy: Popup.NoAutoClose
+    preferredWidth: 420
 
     property string selectedCountry: "India"
     property var detectedCurrency: SettingsMgr.currencyForCountry(selectedCountry)
 
     onOpened: {
-        nameField.text = "";
-        selectedCountry = "India";
-        countryCombo.currentIndex = 0;
-        nameField.forceActiveFocus();
+        nameField.text = ""
+        selectedCountry = "India"
+        countryCombo.currentIndex = 0
+        nameField.forceActiveFocus()
     }
 
-    ColumnLayout {
-        spacing: Kirigami.Units.largeSpacing
-
-        Controls.Label {
+    bodyContent: [
+        Label {
             Layout.fillWidth: true
-            text: i18n("Let's personalize your workspace. Tell us your name and country to configure your local currency.")
+            text: qsTr("Let's personalize your workspace. Tell us your name and country to configure your local currency.")
             wrapMode: Text.WordWrap
             opacity: 0.75
-        }
+        },
 
-        Kirigami.FormLayout {
+        GridLayout {
             Layout.fillWidth: true
-            wideMode: false
+            columns: 2
+            columnSpacing: FinlyTheme.mediumSpacing
+            rowSpacing: FinlyTheme.mediumSpacing
 
-            Controls.TextField {
+            Label { text: qsTr("Your Name:") }
+            TextField {
                 id: nameField
-                Kirigami.FormData.label: i18n("Your Name:")
-                placeholderText: i18n("e.g. John Doe")
                 Layout.fillWidth: true
-                implicitWidth: 260
+                placeholderText: qsTr("e.g. John Doe")
             }
 
-            Controls.ComboBox {
+            Label { text: qsTr("Country:") }
+            ComboBox {
                 id: countryCombo
-                Kirigami.FormData.label: i18n("Country:")
                 Layout.fillWidth: true
-                implicitWidth: 260
                 textRole: "label"
                 valueRole: "country"
                 model: SettingsMgr.countries.map(function(c) {
                     return {
                         country: c.country,
                         label: c.country + " (" + c.currencyCode + " · " + c.symbol + ")"
-                    };
+                    }
                 })
                 onActivated: {
-                    dialog.selectedCountry = currentValue;
-                    dialog.detectedCurrency = SettingsMgr.currencyForCountry(dialog.selectedCountry);
+                    dialog.selectedCountry = currentValue
+                    dialog.detectedCurrency = SettingsMgr.currencyForCountry(dialog.selectedCountry)
                 }
             }
-        }
+        },
 
-        Controls.Button {
+        Button {
             Layout.fillWidth: true
-            text: i18n("Get Started")
-            icon.name: "dialog-ok-apply"
+            text: qsTr("Get Started")
+            icon.source: FinlyTheme.icon("dialog-ok-apply")
             highlighted: true
             enabled: nameField.text.trim().length > 0
             onClicked: {
@@ -78,9 +73,9 @@ Kirigami.Dialog {
                     dialog.selectedCountry,
                     dialog.detectedCurrency.currencyCode,
                     dialog.detectedCurrency.symbol
-                );
-                dialog.close();
+                )
+                dialog.close()
             }
         }
-    }
+    ]
 }

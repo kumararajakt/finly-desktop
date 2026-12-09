@@ -19,6 +19,9 @@ public:
 
     bool isAvailable() const;
 
+public Q_SLOTS:
+    void showMessage(const QString &title, const QString &body);
+
 Q_SIGNALS:
     void toggleWindowRequested();
     void showWindowRequested();

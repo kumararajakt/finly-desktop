@@ -12,9 +12,16 @@
 #include <QUrl>
 #include <QtQml>
 
+#ifdef USE_KIRIGAMI
 #include <KAboutData>
 #include <KLocalizedQmlContext>
 #include <KLocalizedString>
+#else
+#include <QPainter>
+#include <QPixmap>
+#include <QQuickImageProvider>
+#include <QUrlQuery>
+#endif
 
 #include "core/DatabaseManager.h"
 #include "core/SettingsManager.h"
@@ -29,6 +36,61 @@
 #include "services/ReminderService.h"
 #include "services/TrayService.h"
 
+#ifndef USE_KIRIGAMI
+class FinlyIconProvider : public QQuickImageProvider
+{
+public:
+    FinlyIconProvider()
+        : QQuickImageProvider(QQuickImageProvider::Pixmap)
+    {
+    }
+
+    QPixmap requestPixmap(const QString &id, QSize *size, const QSize &requestedSize) override
+    {
+        const QUrl url(id);
+        const QString name = url.path();
+        const QUrlQuery query(url.query());
+        const QColor tintColor = query.hasQueryItem(QStringLiteral("color"))
+            ? QColor(query.queryItemValue(QStringLiteral("color")))
+            : QColor();
+
+        const QSize targetSize = requestedSize.isValid() && !requestedSize.isEmpty()
+            ? requestedSize
+            : QSize(22, 22);
+
+        QIcon icon(QStringLiteral(":/icons/breeze/actions/22/") + name + QStringLiteral(".svg"));
+        if (icon.isNull()) {
+            icon = QIcon::fromTheme(name);
+        }
+
+        QPixmap src = icon.pixmap(targetSize);
+        if (src.isNull()) {
+            if (size) {
+                *size = QSize(0, 0);
+            }
+            return {};
+        }
+
+        if (tintColor.isValid()) {
+            QPixmap tinted(src.size());
+            tinted.setDevicePixelRatio(src.devicePixelRatio());
+            tinted.fill(Qt::transparent);
+            QPainter painter(&tinted);
+            painter.drawPixmap(0, 0, src);
+            painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+            painter.fillRect(tinted.rect(), tintColor);
+            painter.end();
+            src = tinted;
+        }
+
+        if (size) {
+            *size = src.size();
+        }
+        return src;
+    }
+};
+#endif
+
 int main(int argc, char *argv[])
 {
 #ifdef Q_OS_ANDROID
@@ -37,6 +99,7 @@ int main(int argc, char *argv[])
     QApplication app(argc, argv);
 #endif
 
+#ifdef USE_KIRIGAMI
     KLocalizedString::setApplicationDomain("finly");
 
     KAboutData aboutData(
@@ -50,6 +113,12 @@ int main(int argc, char *argv[])
     aboutData.setOrganizationDomain("kumar.com");
     aboutData.setDesktopFileName(QStringLiteral("com.kumar.finly"));
     KAboutData::setApplicationData(aboutData);
+#else
+    QCoreApplication::setApplicationName(QStringLiteral("finly"));
+    QCoreApplication::setApplicationVersion(QStringLiteral("0.1.0"));
+    QCoreApplication::setOrganizationDomain(QStringLiteral("kumar.com"));
+    QGuiApplication::setDesktopFileName(QStringLiteral("com.kumar.finly"));
+#endif
 
     QIcon appIcon = QIcon::fromTheme(QStringLiteral("com.kumar.finly"));
     if (appIcon.isNull() || appIcon.pixmap(32, 32).isNull()) {
@@ -64,11 +133,17 @@ int main(int argc, char *argv[])
     }
 #else
     QApplication::setWindowIcon(appIcon);
+#ifdef USE_KIRIGAMI
     QApplication::setStyle(QStringLiteral("breeze"));
     if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE")) {
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
     }
-
+#else
+    QIcon::setThemeSearchPaths(QIcon::themeSearchPaths() << QStringLiteral(":/icons"));
+    if (QIcon::fallbackThemeName().isEmpty()) {
+        QIcon::setFallbackThemeName(QStringLiteral("breeze"));
+    }
+#endif
 #endif
 
 
@@ -103,6 +178,10 @@ int main(int argc, char *argv[])
     Finly::ReminderService reminderService(&db, &notificationService);
     reminderService.load();
     Finly::TrayService trayService;
+#if !defined(Q_OS_ANDROID) && !defined(USE_KIRIGAMI)
+    QObject::connect(&notificationService, &Finly::NotificationService::notificationRequested,
+                     &trayService, &Finly::TrayService::showMessage);
+#endif
 #ifndef Q_OS_ANDROID
     if (trayService.isAvailable()) {
         QApplication::setQuitOnLastWindowClosed(false);
@@ -111,7 +190,11 @@ int main(int argc, char *argv[])
     Finly::AiService aiService(&settingsMgr, &accountModel, &transactionModel, &budgetModel, &categoryModel, &loanModel, &notificationService);
 
     QQmlApplicationEngine engine;
+#ifdef USE_KIRIGAMI
     KLocalization::setupLocalizedContext(&engine);
+#else
+    engine.addImageProvider(QStringLiteral("finlyicon"), new FinlyIconProvider());
+#endif
     engine.rootContext()->setContextProperty(QStringLiteral("SettingsMgr"), &settingsMgr);
     engine.rootContext()->setContextProperty(QStringLiteral("Accounts"), &accountModel);
     engine.rootContext()->setContextProperty(QStringLiteral("Transactions"), &transactionModel);

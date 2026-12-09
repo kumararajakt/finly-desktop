@@ -65,4 +65,16 @@ bool TrayService::isAvailable() const
 #endif
 }
 
+void TrayService::showMessage(const QString &title, const QString &body)
+{
+#ifdef Q_OS_ANDROID
+    Q_UNUSED(title)
+    Q_UNUSED(body)
+#else
+    if (m_trayIcon && QSystemTrayIcon::isSystemTrayAvailable()) {
+        m_trayIcon->showMessage(title, body, QSystemTrayIcon::Information);
+    }
+#endif
+}
+
 } // namespace Finly

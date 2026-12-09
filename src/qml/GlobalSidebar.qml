@@ -1,14 +1,16 @@
 import QtQuick
-import QtQuick.Controls as Controls
+import QtQuick.Controls
 import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
+import "components"
 
-Kirigami.GlobalDrawer {
-    id: drawer
+ColumnLayout {
+    id: sidebar
 
     property string activeView: "dashboard"
     property string activeFilter: "all"
+    property bool isModal: false
 
+    signal closeRequested()
     signal selectView(string view)
     signal selectFilter(string filterId)
     signal openAddTransaction()
@@ -18,128 +20,112 @@ Kirigami.GlobalDrawer {
     signal requestEditAccount(var accountData)
     signal requestDeleteAccount(string accountId, string accountName)
 
-    isMenu: false
-    modal: !root.isWidescreen
-    drawerOpen: root.isWidescreen
-    collapsible: false
-    handleClosedIcon.source: Qt.platform.os === "android" ? "qrc:/icons/menu.svg" : ""
-    width: Math.min(264, root.width * 0.82)
-    padding: 0
-    topPadding: 0
-    bottomPadding: 0
-    leftPadding: 0
-    rightPadding: 0
+    spacing: FinlyTheme.smallSpacing
 
-    header: ColumnLayout {
-        spacing: Kirigami.Units.smallSpacing
+    // Brand Header
+    RowLayout {
         Layout.fillWidth: true
+        Layout.margins: FinlyTheme.largeSpacing
+        Layout.topMargin: Qt.platform.os === "android" ? FinlyTheme.largeSpacing * 2 : FinlyTheme.largeSpacing
+        Layout.bottomMargin: FinlyTheme.smallSpacing
+        spacing: FinlyTheme.smallSpacing
 
-        // Brand Header
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.margins: Kirigami.Units.largeSpacing
-            Layout.topMargin: Qt.platform.os === "android" ? Kirigami.Units.largeSpacing * 2 : Kirigami.Units.largeSpacing
-            Layout.bottomMargin: Kirigami.Units.smallSpacing
-            spacing: Kirigami.Units.smallSpacing
+        Rectangle {
+            Layout.preferredWidth: 34
+            Layout.preferredHeight: 34
+            radius: 10
+            color: FinlyTheme.highlightColor
 
-            Rectangle {
-                Layout.preferredWidth: 34
-                Layout.preferredHeight: 34
-                radius: 10
-                color: Kirigami.Theme.highlightColor
-
-                Controls.Label {
-                    anchors.centerIn: parent
-                    text: SettingsMgr.userName.length > 0 ? SettingsMgr.userName.charAt(0).toUpperCase() : "F"
-                    color: Kirigami.Theme.highlightedTextColor
-                    font.bold: true
-                    font.pixelSize: 14
-                }
+            Label {
+                anchors.centerIn: parent
+                text: SettingsMgr.userName.length > 0 ? SettingsMgr.userName.charAt(0).toUpperCase() : "F"
+                color: FinlyTheme.highlightedTextColor
+                font.bold: true
+                font.pixelSize: 14
             }
+        }
 
-            ColumnLayout {
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 0
+
+            Label {
                 Layout.fillWidth: true
-                spacing: 0
+                text: SettingsMgr.userName.length > 0 ? qsTr("%1's Finly").arg(SettingsMgr.userName) : qsTr("Finly")
+                font.bold: true
+                font.pixelSize: 13
+                elide: Text.ElideRight
+            }
 
-                Controls.Label {
-                    Layout.fillWidth: true
-                    text: SettingsMgr.userName.length > 0 ? i18n("%1's Finly", SettingsMgr.userName) : i18n("Finly")
+            Label {
+                text: qsTr("Personal Finance")
+                font.pixelSize: 11
+                opacity: 0.65
+            }
+        }
+
+        Rectangle {
+            implicitWidth: syncRow.implicitWidth + 12
+            implicitHeight: 20
+            radius: 10
+            color: Qt.rgba(FinlyTheme.positiveTextColor.r, FinlyTheme.positiveTextColor.g, FinlyTheme.positiveTextColor.b, 0.14)
+
+            RowLayout {
+                id: syncRow
+                anchors.centerIn: parent
+                spacing: 4
+
+                Rectangle {
+                    width: 6
+                    height: 6
+                    radius: 3
+                    color: FinlyTheme.positiveTextColor
+                }
+
+                Label {
+                    text: qsTr("Sync")
+                    font.pixelSize: 10
                     font.bold: true
-                    font.pixelSize: 13
-                    elide: Text.ElideRight
-                }
-
-                Controls.Label {
-                    text: i18n("Personal Finance")
-                    font.pixelSize: 11
-                    opacity: 0.65
+                    color: FinlyTheme.positiveTextColor
                 }
             }
-
-            Rectangle {
-                implicitWidth: syncRow.implicitWidth + 12
-                implicitHeight: 20
-                radius: 10
-                color: Qt.rgba(Kirigami.Theme.positiveTextColor.r, Kirigami.Theme.positiveTextColor.g, Kirigami.Theme.positiveTextColor.b, 0.14)
-
-                RowLayout {
-                    id: syncRow
-                    anchors.centerIn: parent
-                    spacing: 4
-
-                    Rectangle {
-                        width: 6
-                        height: 6
-                        radius: 3
-                        color: Kirigami.Theme.positiveTextColor
-                    }
-
-                    Controls.Label {
-                        text: i18n("Sync")
-                        font.pixelSize: 10
-                        font.bold: true
-                        color: Kirigami.Theme.positiveTextColor
-                    }
-                }
-            }
-        }
-
-        // Primary CTA: New Transaction
-        Controls.Button {
-            Layout.fillWidth: true
-            Layout.leftMargin: Kirigami.Units.largeSpacing
-            Layout.rightMargin: Kirigami.Units.largeSpacing
-            text: i18n("New Transaction")
-            icon.name: "list-add"
-            highlighted: true
-            onClicked: {
-                if (drawer.modal) drawer.close();
-                drawer.openAddTransaction();
-            }
-        }
-
-        // Conditional Ask Finly AI CTA
-        Controls.Button {
-            visible: SettingsMgr.aiEnabled
-            Layout.fillWidth: true
-            Layout.leftMargin: Kirigami.Units.largeSpacing
-            Layout.rightMargin: Kirigami.Units.largeSpacing
-            text: i18n("Ask Finly AI")
-            icon.name: "quickopen"
-            onClicked: {
-                if (drawer.modal) drawer.close();
-                drawer.openAskFinly();
-            }
-        }
-
-        Kirigami.Separator {
-            Layout.fillWidth: true
-            Layout.topMargin: Kirigami.Units.smallSpacing
         }
     }
 
+    // Primary CTA: New Transaction
+    Button {
+        Layout.fillWidth: true
+        Layout.leftMargin: FinlyTheme.largeSpacing
+        Layout.rightMargin: FinlyTheme.largeSpacing
+        text: qsTr("New Transaction")
+        icon.source: FinlyTheme.icon("list-add")
+        highlighted: true
+        onClicked: {
+            if (sidebar.isModal) sidebar.closeRequested()
+            sidebar.openAddTransaction()
+        }
+    }
+
+    // Conditional Ask Finly AI CTA
+    Button {
+        visible: SettingsMgr.aiEnabled
+        Layout.fillWidth: true
+        Layout.leftMargin: FinlyTheme.largeSpacing
+        Layout.rightMargin: FinlyTheme.largeSpacing
+        text: qsTr("Ask Finly AI")
+        icon.source: FinlyTheme.icon("quickopen")
+        onClicked: {
+            if (sidebar.isModal) sidebar.closeRequested()
+            sidebar.openAskFinly()
+        }
+    }
+
+    AppSeparator {
+        Layout.topMargin: FinlyTheme.smallSpacing
+    }
+
     // Scrollable Navigation Body
-    Controls.ScrollView {
+    ScrollView {
         Layout.fillWidth: true
         Layout.fillHeight: true
         contentWidth: availableWidth
@@ -150,79 +136,93 @@ Kirigami.GlobalDrawer {
             spacing: 2
 
             // Overview Section
-            Controls.Label {
-                text: i18n("OVERVIEW")
+            Label {
+                text: qsTr("OVERVIEW")
                 font.pixelSize: 10
                 font.bold: true
                 opacity: 0.55
-                Layout.leftMargin: Kirigami.Units.largeSpacing
-                Layout.topMargin: Kirigami.Units.smallSpacing
+                Layout.leftMargin: FinlyTheme.largeSpacing
+                Layout.topMargin: FinlyTheme.smallSpacing
                 Layout.bottomMargin: 2
             }
 
             Repeater {
                 model: [
-                    { id: "dashboard", label: i18n("Dashboard"), icon: "dashboard-show" },
-                    { id: "budgets", label: i18n("Budgets"), icon: "office-chart-pie" },
-                    { id: "categories", label: i18n("Categories"), icon: "tag" },
-                    { id: "loans", label: i18n("Loans and Debts"), icon: "wallet-open" }
+                    { id: "dashboard", label: qsTr("Dashboard"), icon: "dashboard-show" },
+                    { id: "budgets", label: qsTr("Budgets"), icon: "office-chart-pie" },
+                    { id: "categories", label: qsTr("Categories"), icon: "tag" },
+                    { id: "loans", label: qsTr("Loans and Debts"), icon: "wallet-open" }
                 ]
 
-                delegate: Controls.ItemDelegate {
+                delegate: ItemDelegate {
+                    id: navDelegate
                     required property var modelData
                     Layout.fillWidth: true
-                    Layout.leftMargin: Kirigami.Units.smallSpacing
-                    Layout.rightMargin: Kirigami.Units.smallSpacing
-                    text: modelData.label
-                    icon.name: modelData.icon
-                    highlighted: drawer.activeView === modelData.id
+                    Layout.leftMargin: FinlyTheme.smallSpacing
+                    Layout.rightMargin: FinlyTheme.smallSpacing
+                    highlighted: sidebar.activeView === modelData.id
                     onClicked: {
-                        if (drawer.modal) drawer.close();
-                        drawer.selectView(modelData.id);
+                        if (sidebar.isModal) sidebar.closeRequested()
+                        sidebar.selectView(modelData.id)
+                    }
+
+                    contentItem: RowLayout {
+                        spacing: FinlyTheme.smallSpacing
+
+                        AppIcon {
+                            iconName: modelData.icon
+                            color: navDelegate.highlighted ? FinlyTheme.highlightedTextColor : FinlyTheme.textColor
+                        }
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: modelData.label
+                            elide: Text.ElideRight
+                        }
                     }
                 }
             }
 
             // Transactions / Smart Filters Section
-            Controls.Label {
-                text: i18n("TRANSACTIONS")
+            Label {
+                text: qsTr("TRANSACTIONS")
                 font.pixelSize: 10
                 font.bold: true
                 opacity: 0.55
-                Layout.leftMargin: Kirigami.Units.largeSpacing
-                Layout.topMargin: Kirigami.Units.largeSpacing
+                Layout.leftMargin: FinlyTheme.largeSpacing
+                Layout.topMargin: FinlyTheme.largeSpacing
                 Layout.bottomMargin: 2
             }
 
             Repeater {
                 model: [
-                    { id: "all", label: i18n("All Transactions"), icon: "view-list-details", badge: 0 },
-                    { id: "pending", label: i18n("Pending"), icon: "chronometer", badge: Transactions.pendingCount },
-                    { id: "cleared", label: i18n("Cleared"), icon: "checkmark", badge: 0 },
-                    { id: "flagged", label: i18n("Flagged"), icon: "flag", badge: Transactions.flaggedCount }
+                    { id: "all", label: qsTr("All Transactions"), icon: "view-list-details", badge: 0 },
+                    { id: "pending", label: qsTr("Pending"), icon: "chronometer", badge: Transactions.pendingCount },
+                    { id: "cleared", label: qsTr("Cleared"), icon: "checkmark", badge: 0 },
+                    { id: "flagged", label: qsTr("Flagged"), icon: "flag", badge: Transactions.flaggedCount }
                 ]
 
-                delegate: Controls.ItemDelegate {
+                delegate: ItemDelegate {
+                    id: filterDelegate
                     required property var modelData
                     Layout.fillWidth: true
-                    Layout.leftMargin: Kirigami.Units.smallSpacing
-                    Layout.rightMargin: Kirigami.Units.smallSpacing
-                    highlighted: drawer.activeView === "transactions" && drawer.activeFilter === modelData.id
+                    Layout.leftMargin: FinlyTheme.smallSpacing
+                    Layout.rightMargin: FinlyTheme.smallSpacing
+                    highlighted: sidebar.activeView === "transactions" && sidebar.activeFilter === modelData.id
                     onClicked: {
-                        if (drawer.modal) drawer.close();
-                        drawer.selectFilter(modelData.id);
+                        if (sidebar.isModal) sidebar.closeRequested()
+                        sidebar.selectFilter(modelData.id)
                     }
 
                     contentItem: RowLayout {
-                        spacing: Kirigami.Units.smallSpacing
+                        spacing: FinlyTheme.smallSpacing
 
-                        Kirigami.Icon {
-                            source: modelData.icon
-                            Layout.preferredWidth: Kirigami.Units.iconSizes.small
-                            Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                        AppIcon {
+                            iconName: modelData.icon
+                            color: filterDelegate.highlighted ? FinlyTheme.highlightedTextColor : FinlyTheme.textColor
                         }
 
-                        Controls.Label {
+                        Label {
                             Layout.fillWidth: true
                             text: modelData.label
                             elide: Text.ElideRight
@@ -234,10 +234,10 @@ Kirigami.GlobalDrawer {
                             implicitHeight: 18
                             radius: 9
                             color: modelData.id === "flagged"
-                                ? Qt.rgba(Kirigami.Theme.neutralTextColor.r, Kirigami.Theme.neutralTextColor.g, Kirigami.Theme.neutralTextColor.b, 0.2)
-                                : Qt.rgba(Kirigami.Theme.highlightColor.r, Kirigami.Theme.highlightColor.g, Kirigami.Theme.highlightColor.b, 0.2)
+                                ? Qt.rgba(FinlyTheme.neutralTextColor.r, FinlyTheme.neutralTextColor.g, FinlyTheme.neutralTextColor.b, 0.2)
+                                : Qt.rgba(FinlyTheme.highlightColor.r, FinlyTheme.highlightColor.g, FinlyTheme.highlightColor.b, 0.2)
 
-                            Controls.Label {
+                            Label {
                                 id: badgeLbl
                                 anchors.centerIn: parent
                                 text: modelData.badge
@@ -252,36 +252,36 @@ Kirigami.GlobalDrawer {
             // Accounts Section
             RowLayout {
                 Layout.fillWidth: true
-                Layout.leftMargin: Kirigami.Units.largeSpacing
-                Layout.rightMargin: Kirigami.Units.largeSpacing
-                Layout.topMargin: Kirigami.Units.largeSpacing
+                Layout.leftMargin: FinlyTheme.largeSpacing
+                Layout.rightMargin: FinlyTheme.largeSpacing
+                Layout.topMargin: FinlyTheme.largeSpacing
                 Layout.bottomMargin: 2
 
-                Controls.Label {
+                Label {
                     Layout.fillWidth: true
-                    text: i18n("ACCOUNTS")
+                    text: qsTr("ACCOUNTS")
                     font.pixelSize: 10
                     font.bold: true
                     opacity: 0.55
                 }
 
-                Controls.ToolButton {
-                    text: i18n("+ Add")
+                ToolButton {
+                    text: qsTr("+ Add")
                     font.pixelSize: 11
                     onClicked: {
-                        if (drawer.modal) drawer.close();
-                        drawer.openAddAccount();
+                        if (sidebar.isModal) sidebar.closeRequested()
+                        sidebar.openAddAccount()
                     }
                 }
             }
 
-            Controls.Label {
+            Label {
                 visible: Accounts.count === 0
                 Layout.fillWidth: true
-                Layout.leftMargin: Kirigami.Units.largeSpacing
-                Layout.rightMargin: Kirigami.Units.largeSpacing
-                Layout.topMargin: Kirigami.Units.smallSpacing
-                text: i18n("No accounts yet. Click + Add to create one.")
+                Layout.leftMargin: FinlyTheme.largeSpacing
+                Layout.rightMargin: FinlyTheme.largeSpacing
+                Layout.topMargin: FinlyTheme.smallSpacing
+                text: qsTr("No accounts yet. Click + Add to create one.")
                 font.pixelSize: 11
                 opacity: 0.6
                 wrapMode: Text.WordWrap
@@ -290,7 +290,7 @@ Kirigami.GlobalDrawer {
             Repeater {
                 model: Accounts
 
-                delegate: Controls.ItemDelegate {
+                delegate: ItemDelegate {
                     id: accDelegate
                     required property string accountId
                     required property string name
@@ -298,13 +298,13 @@ Kirigami.GlobalDrawer {
                     required property double balance
 
                     Layout.fillWidth: true
-                    Layout.leftMargin: Kirigami.Units.smallSpacing
-                    Layout.rightMargin: Kirigami.Units.smallSpacing
+                    Layout.leftMargin: FinlyTheme.smallSpacing
+                    Layout.rightMargin: FinlyTheme.smallSpacing
                     hoverEnabled: true
-                    highlighted: drawer.activeView === "transactions" && drawer.activeFilter === ("account:" + name)
+                    highlighted: sidebar.activeView === "transactions" && sidebar.activeFilter === ("account:" + name)
                     onClicked: {
-                        if (drawer.modal) drawer.close();
-                        drawer.selectFilter("account:" + name);
+                        if (sidebar.isModal) sidebar.closeRequested()
+                        sidebar.selectFilter("account:" + name)
                     }
 
                     TapHandler {
@@ -312,13 +312,13 @@ Kirigami.GlobalDrawer {
                         onTapped: accContextMenu.popup()
                     }
 
-                    Controls.Menu {
+                    Menu {
                         id: accContextMenu
 
-                        Controls.MenuItem {
-                            text: i18n("Edit Account")
-                            icon.name: "document-edit"
-                            onTriggered: drawer.requestEditAccount({
+                        MenuItem {
+                            text: qsTr("Edit Account")
+                            icon.source: FinlyTheme.icon("document-edit")
+                            onTriggered: sidebar.requestEditAccount({
                                 accountId: accDelegate.accountId,
                                 name: accDelegate.name,
                                 accountType: accDelegate.accountType,
@@ -326,50 +326,49 @@ Kirigami.GlobalDrawer {
                             })
                         }
 
-                        Controls.MenuItem {
-                            text: i18n("Delete Account")
-                            icon.name: "edit-delete"
-                            onTriggered: drawer.requestDeleteAccount(accDelegate.accountId, accDelegate.name)
+                        MenuItem {
+                            text: qsTr("Delete Account")
+                            icon.source: FinlyTheme.icon("edit-delete")
+                            onTriggered: sidebar.requestDeleteAccount(accDelegate.accountId, accDelegate.name)
                         }
                     }
 
                     contentItem: RowLayout {
-                        spacing: Kirigami.Units.smallSpacing
+                        spacing: FinlyTheme.smallSpacing
 
-                        Kirigami.Icon {
-                            source: {
+                        AppIcon {
+                            color: accDelegate.highlighted ? FinlyTheme.highlightedTextColor : FinlyTheme.textColor
+                            iconName: {
                                 switch (accDelegate.accountType) {
-                                case "credit": return "view-financial-account-liability";
-                                case "savings": return "view-financial-account-savings";
-                                case "investment": return "view-financial-account-investment";
-                                case "loan": return "view-financial-account-loan";
-                                default: return "view-bank";
+                                case "credit": return "view-financial-account-liability"
+                                case "savings": return "view-financial-account-savings"
+                                case "investment": return "view-financial-account-investment"
+                                case "loan": return "view-financial-account-loan"
+                                default: return "view-bank"
                                 }
                             }
-                            Layout.preferredWidth: Kirigami.Units.iconSizes.small
-                            Layout.preferredHeight: Kirigami.Units.iconSizes.small
                         }
 
-                        Controls.Label {
+                        Label {
                             Layout.fillWidth: true
                             text: accDelegate.name
                             elide: Text.ElideRight
                         }
 
-                        Controls.Label {
+                        Label {
                             text: (accDelegate.balance < 0 ? "-" : "") + SettingsMgr.currencySymbol + Math.abs(accDelegate.balance).toFixed(2)
                             font.pixelSize: 11
                             font.bold: true
-                            color: accDelegate.balance < 0 ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
+                            color: accDelegate.balance < 0 ? FinlyTheme.negativeTextColor : FinlyTheme.textColor
                         }
 
-                        Controls.ToolButton {
+                        ToolButton {
                             visible: accDelegate.hovered
-                            icon.name: "edit-delete"
-                            display: Controls.AbstractButton.IconOnly
-                            Controls.ToolTip.visible: hovered
-                            Controls.ToolTip.text: i18n("Delete Account")
-                            onClicked: drawer.requestDeleteAccount(accDelegate.accountId, accDelegate.name)
+                            icon.source: FinlyTheme.icon("edit-delete")
+                            display: AbstractButton.IconOnly
+                            ToolTip.visible: hovered
+                            ToolTip.text: qsTr("Delete Account")
+                            onClicked: sidebar.requestDeleteAccount(accDelegate.accountId, accDelegate.name)
                         }
                     }
                 }
@@ -377,34 +376,27 @@ Kirigami.GlobalDrawer {
         }
     }
 
-    footer: ColumnLayout {
-        spacing: 0
+    AppSeparator {}
+
+    ItemDelegate {
         Layout.fillWidth: true
+        Layout.margins: FinlyTheme.smallSpacing
+        onClicked: {
+            if (sidebar.isModal) sidebar.closeRequested()
+            sidebar.openSettings()
+        }
 
-        Kirigami.Separator { Layout.fillWidth: true }
+        contentItem: RowLayout {
+            spacing: FinlyTheme.smallSpacing
 
-        Controls.ItemDelegate {
-            Layout.fillWidth: true
-            Layout.margins: Kirigami.Units.smallSpacing
-            onClicked: {
-                if (drawer.modal) drawer.close();
-                drawer.openSettings();
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Settings")
+                elide: Text.ElideRight
             }
 
-            contentItem: RowLayout {
-                spacing: Kirigami.Units.smallSpacing
-
-                Controls.Label {
-                    Layout.fillWidth: true
-                    text: i18n("Settings")
-                    elide: Text.ElideRight
-                }
-
-                Kirigami.Icon {
-                    source: "configure"
-                    Layout.preferredWidth: Kirigami.Units.iconSizes.small
-                    Layout.preferredHeight: Kirigami.Units.iconSizes.small
-                }
+            AppIcon {
+                iconName: "configure"
             }
         }
     }

@@ -4,7 +4,7 @@
 #include <QCoreApplication>
 #include <QJniEnvironment>
 #include <QJniObject>
-#else
+#elif defined(USE_KIRIGAMI)
 #include <KNotification>
 #endif
 
@@ -106,7 +106,7 @@ void NotificationService::notify(const QString &title, const QString &body)
         static jint s_notifId = 1001;
         nm.callMethod<void>("notify", "(ILandroid/app/Notification;)V", s_notifId++, notification.object());
     });
-#else
+#elif defined(USE_KIRIGAMI)
     KNotification::event(
         KNotification::Notification,
         title,
@@ -114,6 +114,8 @@ void NotificationService::notify(const QString &title, const QString &body)
         QStringLiteral("com.kumar.finly"),
         KNotification::CloseOnTimeout
     );
+#else
+    Q_EMIT notificationRequested(title, body);
 #endif
 }
 

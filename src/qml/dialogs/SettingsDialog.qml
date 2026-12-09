@@ -1,60 +1,59 @@
 import QtQuick
-import QtQuick.Controls as Controls
+import QtQuick.Controls
 import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
+import "../components"
 
-Kirigami.Dialog {
+AppDialog {
     id: dialog
 
-    property int activeTab: 0 // 0 = General, 1 = AI Assistant, 2 = Reminders
+    property int activeTab: 0
     property string selectedTheme: SettingsMgr.theme
     property string selectedProvider: "ollama"
     property bool showApiKey: false
     property var pendingReminderSchedule: ({})
 
-    title: i18n("Settings")
-    standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
-    preferredWidth: Math.min(560, root.width - Kirigami.Units.largeSpacing * 2)
-    padding: Kirigami.Units.largeSpacing
+    title: qsTr("Settings")
+    standardButtons: Dialog.Ok | Dialog.Cancel
+    preferredWidth: 560
 
     onOpened: {
-        selectedTheme = SettingsMgr.theme;
-        nameField.text = SettingsMgr.userName;
-        var countries = SettingsMgr.countries;
-        var cIdx = 0;
+        selectedTheme = SettingsMgr.theme
+        nameField.text = SettingsMgr.userName
+        var countries = SettingsMgr.countries
+        var cIdx = 0
         for (var i = 0; i < countries.length; ++i) {
             if (countries[i].country === SettingsMgr.country) {
-                cIdx = i;
-                break;
+                cIdx = i
+                break
             }
         }
-        countryCombo.currentIndex = cIdx;
+        countryCombo.currentIndex = cIdx
 
-        var cfg = SettingsMgr.aiConfig;
-        aiEnabledSwitch.checked = cfg.enabled || false;
-        selectedProvider = cfg.provider || "ollama";
-        ollamaEndpointField.text = cfg.ollamaEndpoint || "http://localhost:11434";
-        ollamaModelField.text = cfg.ollamaModel || "llama3.2";
-        geminiKeyField.text = cfg.geminiApiKey || "";
-        geminiModelField.text = cfg.geminiModel || "gemini-1.5-flash";
-        openaiKeyField.text = cfg.openaiApiKey || "";
-        openaiModelField.text = cfg.openaiModel || "gpt-4o-mini";
-        anthropicKeyField.text = cfg.anthropicApiKey || "";
-        anthropicModelField.text = cfg.anthropicModel || "claude-3-5-haiku-20241022";
+        var cfg = SettingsMgr.aiConfig
+        aiEnabledSwitch.checked = cfg.enabled || false
+        selectedProvider = cfg.provider || "ollama"
+        ollamaEndpointField.text = cfg.ollamaEndpoint || "http://localhost:11434"
+        ollamaModelField.text = cfg.ollamaModel || "llama3.2"
+        geminiKeyField.text = cfg.geminiApiKey || ""
+        geminiModelField.text = cfg.geminiModel || "gemini-1.5-flash"
+        openaiKeyField.text = cfg.openaiApiKey || ""
+        openaiModelField.text = cfg.openaiModel || "gpt-4o-mini"
+        anthropicKeyField.text = cfg.anthropicApiKey || ""
+        anthropicModelField.text = cfg.anthropicModel || "claude-3-5-haiku-20241022"
 
-        var rem = ReminderSvc.config;
-        reminderEnabledSwitch.checked = rem.enabled || false;
-        reminderTitleField.text = rem.title || i18n("Finly Reminder");
-        reminderMessageField.text = rem.message || i18n("Time to log today's expenses and review your budgets!");
-        pendingReminderSchedule = rem;
-        traySwitch.checked = SettingsMgr.minimizeToTray;
+        var rem = ReminderSvc.config
+        reminderEnabledSwitch.checked = rem.enabled || false
+        reminderTitleField.text = rem.title || qsTr("Finly Reminder")
+        reminderMessageField.text = rem.message || qsTr("Time to log today's expenses and review your budgets!")
+        pendingReminderSchedule = rem
+        traySwitch.checked = SettingsMgr.minimizeToTray
     }
 
     onAccepted: {
-        SettingsMgr.theme = selectedTheme;
-        SettingsMgr.minimizeToTray = traySwitch.checked;
-        var curr = SettingsMgr.currencyForCountry(countryCombo.currentValue);
-        SettingsMgr.saveProfile(nameField.text.trim(), countryCombo.currentValue, curr.currencyCode, curr.symbol);
+        SettingsMgr.theme = selectedTheme
+        SettingsMgr.minimizeToTray = traySwitch.checked
+        var curr = SettingsMgr.currencyForCountry(countryCombo.currentValue)
+        SettingsMgr.saveProfile(nameField.text.trim(), countryCombo.currentValue, curr.currencyCode, curr.symbol)
         SettingsMgr.saveAIConfig({
             enabled: aiEnabledSwitch.checked,
             provider: selectedProvider,
@@ -66,54 +65,72 @@ Kirigami.Dialog {
             openaiModel: openaiModelField.text.trim(),
             anthropicApiKey: anthropicKeyField.text.trim(),
             anthropicModel: anthropicModelField.text.trim()
-        });
+        })
         var remPayload = Object.assign({}, pendingReminderSchedule, {
             enabled: reminderEnabledSwitch.checked,
             title: reminderTitleField.text.trim(),
             message: reminderMessageField.text.trim()
-        });
-        ReminderSvc.saveConfig(remPayload);
+        })
+        ReminderSvc.saveConfig(remPayload)
     }
 
-    ColumnLayout {
-        spacing: Kirigami.Units.mediumSpacing
+    Connections {
+        target: AiSvc
+        function onTestConnectionFinished(success, message, models) {
+            if (dialog.opened) root.showPassiveNotification(message)
+        }
+        function onOllamaModelsDetected(models, error) {
+            if (!dialog.opened) return
+            if (error && error.length > 0) {
+                root.showPassiveNotification(qsTr("Ollama error: %1").arg(error))
+            } else if (models.length > 0) {
+                ollamaModelField.text = models[0]
+                root.showPassiveNotification(qsTr("Found Ollama models: %1").arg(models.join(", ")))
+            } else {
+                root.showPassiveNotification(qsTr("Connected to Ollama, but no models installed."))
+            }
+        }
+    }
 
-        Controls.TabBar {
+    bodyContent: [
+        TabBar {
             id: settingsTabBar
             Layout.fillWidth: true
             currentIndex: dialog.activeTab
             onCurrentIndexChanged: dialog.activeTab = currentIndex
 
-            Controls.TabButton {
-                text: i18n("General")
-                icon.name: "configure"
+            TabButton {
+                text: qsTr("General")
+                icon.source: FinlyTheme.icon("configure")
             }
-            Controls.TabButton {
-                text: i18n("AI Assistant")
-                icon.name: "quickopen"
+            TabButton {
+                text: qsTr("AI Assistant")
+                icon.source: FinlyTheme.icon("quickopen")
             }
-            Controls.TabButton {
-                text: i18n("Reminders")
-                icon.name: "notifications"
+            TabButton {
+                text: qsTr("Reminders")
+                icon.source: FinlyTheme.icon("notifications")
             }
-        }
+        },
 
         // General Tab
-        Kirigami.FormLayout {
+        GridLayout {
             visible: dialog.activeTab === 0
             Layout.fillWidth: true
-            wideMode: root.isWidescreen
+            columns: 2
+            columnSpacing: FinlyTheme.mediumSpacing
+            rowSpacing: FinlyTheme.mediumSpacing
 
+            Label { text: qsTr("Theme:") }
             RowLayout {
-                Kirigami.FormData.label: i18n("Theme:")
-                spacing: Kirigami.Units.smallSpacing
+                spacing: FinlyTheme.smallSpacing
                 Repeater {
                     model: [
-                        { id: "light", label: i18n("Light") },
-                        { id: "dark", label: i18n("Dark") },
-                        { id: "auto", label: i18n("Auto") }
+                        { id: "light", label: qsTr("Light") },
+                        { id: "dark", label: qsTr("Dark") },
+                        { id: "auto", label: qsTr("Auto") }
                     ]
-                    delegate: Controls.Button {
+                    delegate: Button {
                         required property var modelData
                         text: modelData.label
                         checkable: true
@@ -123,54 +140,55 @@ Kirigami.Dialog {
                 }
             }
 
-            Controls.TextField {
+            Label { text: qsTr("Your Name:") }
+            TextField {
                 id: nameField
-                Kirigami.FormData.label: i18n("Your Name:")
                 Layout.fillWidth: true
-                implicitWidth: 280
-                placeholderText: i18n("Enter your name...")
+                placeholderText: qsTr("Enter your name...")
             }
 
-            Controls.ComboBox {
+            Label { text: qsTr("Country & Currency:") }
+            ComboBox {
                 id: countryCombo
-                Kirigami.FormData.label: i18n("Country & Currency:")
                 Layout.fillWidth: true
-                implicitWidth: 280
                 model: SettingsMgr.countries
                 textRole: "country"
                 valueRole: "country"
             }
 
-            Controls.Switch {
+            Label {
+                visible: TraySvc.available
+                text: qsTr("System Tray:")
+            }
+            Switch {
                 id: traySwitch
                 visible: TraySvc.available
-                Kirigami.FormData.label: i18n("System Tray:")
-                text: i18n("Minimize to system tray when closing window")
+                text: qsTr("Minimize to system tray when closing window")
             }
-        }
+        },
 
         // AI Assistant Tab
         ColumnLayout {
             visible: dialog.activeTab === 1
             Layout.fillWidth: true
-            spacing: Kirigami.Units.mediumSpacing
+            spacing: FinlyTheme.mediumSpacing
 
-            Controls.Switch {
+            Switch {
                 id: aiEnabledSwitch
-                text: i18n("Enable AI Features (Ask Finly, Digest, Smart Parse)")
+                text: qsTr("Enable AI Features (Ask Finly, Digest, Smart Parse)")
             }
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Kirigami.Units.smallSpacing
+                spacing: FinlyTheme.smallSpacing
                 Repeater {
                     model: [
-                        { id: "ollama", label: i18n("Local Ollama") },
-                        { id: "gemini", label: i18n("Google Gemini") },
-                        { id: "openai", label: i18n("OpenAI") },
-                        { id: "anthropic", label: i18n("Anthropic") }
+                        { id: "ollama", label: qsTr("Local Ollama") },
+                        { id: "gemini", label: qsTr("Google Gemini") },
+                        { id: "openai", label: qsTr("OpenAI") },
+                        { id: "anthropic", label: qsTr("Anthropic") }
                     ]
-                    delegate: Controls.Button {
+                    delegate: Button {
                         required property var modelData
                         Layout.fillWidth: true
                         text: modelData.label
@@ -181,84 +199,51 @@ Kirigami.Dialog {
                 }
             }
 
-            Kirigami.FormLayout {
+            GridLayout {
                 Layout.fillWidth: true
-                wideMode: root.isWidescreen
+                columns: 2
+                columnSpacing: FinlyTheme.mediumSpacing
+                rowSpacing: FinlyTheme.mediumSpacing
 
-                Controls.TextField {
-                    id: ollamaEndpointField
-                    visible: dialog.selectedProvider === "ollama"
-                    Kirigami.FormData.label: i18n("Ollama Endpoint:")
-                    Layout.fillWidth: true
-                }
-                Controls.TextField {
-                    id: ollamaModelField
-                    visible: dialog.selectedProvider === "ollama"
-                    Kirigami.FormData.label: i18n("Ollama Model:")
-                    Layout.fillWidth: true
-                }
+                Label { visible: dialog.selectedProvider === "ollama"; text: qsTr("Ollama Endpoint:") }
+                TextField { id: ollamaEndpointField; visible: dialog.selectedProvider === "ollama"; Layout.fillWidth: true }
+                Label { visible: dialog.selectedProvider === "ollama"; text: qsTr("Ollama Model:") }
+                TextField { id: ollamaModelField; visible: dialog.selectedProvider === "ollama"; Layout.fillWidth: true }
 
-                Controls.TextField {
-                    id: geminiKeyField
-                    visible: dialog.selectedProvider === "gemini"
-                    Kirigami.FormData.label: i18n("Gemini API Key:")
-                    echoMode: dialog.showApiKey ? TextInput.Normal : TextInput.Password
-                    Layout.fillWidth: true
-                }
-                Controls.TextField {
-                    id: geminiModelField
-                    visible: dialog.selectedProvider === "gemini"
-                    Kirigami.FormData.label: i18n("Gemini Model:")
-                    Layout.fillWidth: true
-                }
+                Label { visible: dialog.selectedProvider === "gemini"; text: qsTr("Gemini API Key:") }
+                TextField { id: geminiKeyField; visible: dialog.selectedProvider === "gemini"; echoMode: dialog.showApiKey ? TextInput.Normal : TextInput.Password; Layout.fillWidth: true }
+                Label { visible: dialog.selectedProvider === "gemini"; text: qsTr("Gemini Model:") }
+                TextField { id: geminiModelField; visible: dialog.selectedProvider === "gemini"; Layout.fillWidth: true }
 
-                Controls.TextField {
-                    id: openaiKeyField
-                    visible: dialog.selectedProvider === "openai"
-                    Kirigami.FormData.label: i18n("OpenAI API Key:")
-                    echoMode: dialog.showApiKey ? TextInput.Normal : TextInput.Password
-                    Layout.fillWidth: true
-                }
-                Controls.TextField {
-                    id: openaiModelField
-                    visible: dialog.selectedProvider === "openai"
-                    Kirigami.FormData.label: i18n("OpenAI Model:")
-                    Layout.fillWidth: true
-                }
+                Label { visible: dialog.selectedProvider === "openai"; text: qsTr("OpenAI API Key:") }
+                TextField { id: openaiKeyField; visible: dialog.selectedProvider === "openai"; echoMode: dialog.showApiKey ? TextInput.Normal : TextInput.Password; Layout.fillWidth: true }
+                Label { visible: dialog.selectedProvider === "openai"; text: qsTr("OpenAI Model:") }
+                TextField { id: openaiModelField; visible: dialog.selectedProvider === "openai"; Layout.fillWidth: true }
 
-                Controls.TextField {
-                    id: anthropicKeyField
-                    visible: dialog.selectedProvider === "anthropic"
-                    Kirigami.FormData.label: i18n("Anthropic API Key:")
-                    echoMode: dialog.showApiKey ? TextInput.Normal : TextInput.Password
-                    Layout.fillWidth: true
-                }
-                Controls.TextField {
-                    id: anthropicModelField
-                    visible: dialog.selectedProvider === "anthropic"
-                    Kirigami.FormData.label: i18n("Anthropic Model:")
-                    Layout.fillWidth: true
-                }
+                Label { visible: dialog.selectedProvider === "anthropic"; text: qsTr("Anthropic API Key:") }
+                TextField { id: anthropicKeyField; visible: dialog.selectedProvider === "anthropic"; echoMode: dialog.showApiKey ? TextInput.Normal : TextInput.Password; Layout.fillWidth: true }
+                Label { visible: dialog.selectedProvider === "anthropic"; text: qsTr("Anthropic Model:") }
+                TextField { id: anthropicModelField; visible: dialog.selectedProvider === "anthropic"; Layout.fillWidth: true }
             }
 
             RowLayout {
                 Layout.fillWidth: true
-                Controls.CheckBox {
+                CheckBox {
                     visible: dialog.selectedProvider !== "ollama"
-                    text: i18n("Show API Key")
+                    text: qsTr("Show API Key")
                     checked: dialog.showApiKey
                     onToggled: dialog.showApiKey = checked
                 }
-                Controls.Button {
+                Button {
                     visible: dialog.selectedProvider === "ollama"
-                    text: i18n("Detect Models")
-                    icon.name: "view-refresh"
+                    text: qsTr("Detect Models")
+                    icon.source: FinlyTheme.icon("view-refresh")
                     onClicked: AiSvc.detectOllamaModels(ollamaEndpointField.text)
                 }
                 Item { Layout.fillWidth: true }
-                Controls.Button {
-                    text: i18n("Test Connection")
-                    icon.name: "network-connect"
+                Button {
+                    text: qsTr("Test Connection")
+                    icon.source: FinlyTheme.icon("network-connect")
                     onClicked: AiSvc.testConnection({
                         provider: dialog.selectedProvider,
                         ollamaEndpoint: ollamaEndpointField.text.trim(),
@@ -272,70 +257,52 @@ Kirigami.Dialog {
                     })
                 }
             }
-
-            Connections {
-                target: AiSvc
-                function onTestConnectionFinished(success, message, models) {
-                    if (dialog.opened) root.showPassiveNotification(message);
-                }
-                function onOllamaModelsDetected(models, error) {
-                    if (!dialog.opened) return;
-                    if (error && error.length > 0) {
-                        root.showPassiveNotification(i18n("Ollama error: %1", error));
-                    } else if (models.length > 0) {
-                        ollamaModelField.text = models[0];
-                        root.showPassiveNotification(i18n("Found Ollama models: %1", models.join(", ")));
-                    } else {
-                        root.showPassiveNotification(i18n("Connected to Ollama, but no models installed."));
-                    }
-                }
-            }
-        }
+        },
 
         // Reminders Tab
         ColumnLayout {
             visible: dialog.activeTab === 2
             Layout.fillWidth: true
-            spacing: Kirigami.Units.mediumSpacing
+            spacing: FinlyTheme.mediumSpacing
 
-            Controls.Switch {
+            Switch {
                 id: reminderEnabledSwitch
-                text: i18n("Enable Reminder Notifications")
+                text: qsTr("Enable Reminder Notifications")
             }
 
-            Kirigami.FormLayout {
+            GridLayout {
                 Layout.fillWidth: true
-                wideMode: root.isWidescreen
+                columns: 2
+                columnSpacing: FinlyTheme.mediumSpacing
+                rowSpacing: FinlyTheme.mediumSpacing
 
-                Controls.TextField {
+                Label { text: qsTr("Notification Title:") }
+                TextField {
                     id: reminderTitleField
-                    Kirigami.FormData.label: i18n("Notification Title:")
                     Layout.fillWidth: true
-                    implicitWidth: 300
-                    placeholderText: i18n("Finly Reminder")
+                    placeholderText: qsTr("Finly Reminder")
                 }
 
-                Controls.TextField {
+                Label { text: qsTr("Message:") }
+                TextField {
                     id: reminderMessageField
-                    Kirigami.FormData.label: i18n("Message:")
                     Layout.fillWidth: true
-                    implicitWidth: 300
-                    placeholderText: i18n("Time to log today's expenses and review your budgets!")
+                    placeholderText: qsTr("Time to log today's expenses and review your budgets!")
                 }
             }
 
-            Kirigami.AbstractCard {
+            AppCard {
                 Layout.fillWidth: true
                 contentItem: RowLayout {
-                    spacing: Kirigami.Units.smallSpacing
+                    spacing: FinlyTheme.smallSpacing
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 2
-                        Controls.Label {
-                            text: i18n("Repeat Schedule")
+                        Label {
+                            text: qsTr("Repeat Schedule")
                             font.bold: true
                         }
-                        Controls.Label {
+                        Label {
                             Layout.fillWidth: true
                             text: ReminderSvc.scheduleSummary
                             font.pixelSize: 11
@@ -343,12 +310,12 @@ Kirigami.Dialog {
                             wrapMode: Text.WordWrap
                         }
                     }
-                    Controls.Button {
-                        text: i18n("Configure...")
-                        icon.name: "view-calendar"
+                    Button {
+                        text: qsTr("Configure...")
+                        icon.source: FinlyTheme.icon("view-calendar")
                         onClicked: {
-                            reminderScheduleDialog.loadFromConfig(dialog.pendingReminderSchedule);
-                            reminderScheduleDialog.open();
+                            reminderScheduleDialog.loadFromConfig(dialog.pendingReminderSchedule)
+                            reminderScheduleDialog.open()
                         }
                     }
                 }
@@ -357,30 +324,30 @@ Kirigami.Dialog {
             RowLayout {
                 Layout.fillWidth: true
                 Item { Layout.fillWidth: true }
-                Controls.Button {
-                    text: i18n("Test Native Notification")
-                    icon.name: "notifications"
+                Button {
+                    text: qsTr("Test Native Notification")
+                    icon.source: FinlyTheme.icon("notifications")
                     onClicked: {
                         NotifySvc.notify(
-                            reminderTitleField.text.trim() || i18n("Finly Reminder"),
-                            reminderMessageField.text.trim() || i18n("Time to log today's expenses and review your budgets!")
-                        );
+                            reminderTitleField.text.trim() || qsTr("Finly Reminder"),
+                            reminderMessageField.text.trim() || qsTr("Time to log today's expenses and review your budgets!")
+                        )
                     }
                 }
             }
-        }
-    }
+        },
 
-    ReminderScheduleDialog {
-        id: reminderScheduleDialog
-        onScheduleSaved: (sched) => {
-            var merged = Object.assign({}, dialog.pendingReminderSchedule, sched, {
-                enabled: reminderEnabledSwitch.checked,
-                title: reminderTitleField.text.trim(),
-                message: reminderMessageField.text.trim()
-            });
-            dialog.pendingReminderSchedule = merged;
-            ReminderSvc.saveConfig(merged);
+        ReminderScheduleDialog {
+            id: reminderScheduleDialog
+            onScheduleSaved: (sched) => {
+                var merged = Object.assign({}, dialog.pendingReminderSchedule, sched, {
+                    enabled: reminderEnabledSwitch.checked,
+                    title: reminderTitleField.text.trim(),
+                    message: reminderMessageField.text.trim()
+                })
+                dialog.pendingReminderSchedule = merged
+                ReminderSvc.saveConfig(merged)
+            }
         }
-    }
+    ]
 }

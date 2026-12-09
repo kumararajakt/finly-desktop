@@ -1,30 +1,33 @@
 import QtQuick
-import QtQuick.Controls as Controls
+import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
+import "components"
+import "pages"
+import "dialogs"
 
-Kirigami.ApplicationWindow {
+ApplicationWindow {
     id: root
 
     property string activeView: "dashboard"
     property string activeFilter: "all"
     property string pendingDeleteAccountId: ""
     property string pendingDeleteAccountName: ""
-    readonly property bool isWidescreen: root.width >= Kirigami.Units.gridUnit * 45
+    readonly property bool isWidescreen: root.width >= FinlyTheme.gridUnit * 45
 
-    title: SettingsMgr.userName.length > 0 ? i18n("%1's Finly", SettingsMgr.userName) : i18n("Finly")
+    title: SettingsMgr.userName.length > 0 ? qsTr("%1's Finly").arg(SettingsMgr.userName) : qsTr("Finly")
     width: SettingsMgr.windowWidth
     height: SettingsMgr.windowHeight
     minimumWidth: 360
     minimumHeight: 600
+    visible: true
 
     Timer {
         id: saveGeometryTimer
         interval: 400
         onTriggered: {
             if (Qt.platform.os !== "android" && root.width >= 360 && root.height >= 600) {
-                SettingsMgr.saveWindowGeometry(root.width, root.height);
+                SettingsMgr.saveWindowGeometry(root.width, root.height)
             }
         }
     }
@@ -34,140 +37,251 @@ Kirigami.ApplicationWindow {
 
     Component.onCompleted: {
         if (!SettingsMgr.hasProfile) {
-            onboardingDialog.open();
+            onboardingDialog.open()
         }
     }
 
     onClosing: (close) => {
         if (Qt.platform.os !== "android") {
-            SettingsMgr.saveWindowGeometry(root.width, root.height);
+            SettingsMgr.saveWindowGeometry(root.width, root.height)
         }
         if (SettingsMgr.minimizeToTray && TraySvc.available) {
-            close.accepted = false;
-            root.hide();
+            close.accepted = false
+            root.hide()
         } else {
-            Qt.quit();
+            Qt.quit()
         }
     }
 
     Connections {
         target: TraySvc
         function onShowWindowRequested() {
-            root.show();
-            root.raise();
-            root.requestActivate();
+            root.show()
+            root.raise()
+            root.requestActivate()
         }
         function onToggleWindowRequested() {
             if (root.visible) {
-                root.hide();
+                root.hide()
             } else {
-                root.show();
-                root.raise();
-                root.requestActivate();
+                root.show()
+                root.raise()
+                root.requestActivate()
             }
         }
     }
 
+    function toggleSidebar() {
+        if (!root.isWidescreen) {
+            if (mobileDrawer.opened) {
+                mobileDrawer.close()
+            } else {
+                mobileDrawer.open()
+            }
+        }
+    }
+
+    function showPassiveNotification(message) {
+        toastLabel.text = message
+        toastPopup.open()
+        toastTimer.restart()
+    }
+
     function formatMoney(amount) {
-        var sym = SettingsMgr.currencySymbol || "$";
-        var absVal = Math.abs(amount).toLocaleString(Qt.locale(), 'f', 2);
-        return (amount < 0 ? "-" : "") + sym + absVal;
+        var sym = SettingsMgr.currencySymbol || "$"
+        var absVal = Math.abs(amount).toLocaleString(Qt.locale(), 'f', 2)
+        return (amount < 0 ? "-" : "") + sym + absVal
     }
 
     function navigateToView(viewName) {
-        if (root.activeView === viewName && pageStack.depth > 0) {
-            return;
+        if (root.activeView === viewName && contentStack.depth > 0) {
+            return
         }
-        root.activeView = viewName;
+        root.activeView = viewName
         switch (viewName) {
         case "dashboard":
-            pageStack.replace(dashboardPageComponent);
-            break;
+            contentStack.replace(dashboardPageComponent)
+            break
         case "transactions":
-            pageStack.replace(transactionsPageComponent);
-            break;
+            contentStack.replace(transactionsPageComponent)
+            break
         case "budgets":
-            pageStack.replace(budgetsPageComponent);
-            break;
+            contentStack.replace(budgetsPageComponent)
+            break
         case "categories":
-            pageStack.replace(categoriesPageComponent);
-            break;
+            contentStack.replace(categoriesPageComponent)
+            break
         case "loans":
-            pageStack.replace(loansPageComponent);
-            break;
+            contentStack.replace(loansPageComponent)
+            break
         }
     }
 
     function navigateToTransactions(filterId) {
-        root.activeFilter = filterId || "all";
-        TransactionFilter.activeFilter = root.activeFilter;
-        navigateToView("transactions");
+        root.activeFilter = filterId || "all"
+        TransactionFilter.activeFilter = root.activeFilter
+        navigateToView("transactions")
     }
 
     function openNewTransaction() {
-        transactionDialog.editingTransaction = null;
-        transactionDialog.open();
+        transactionDialog.editingTransaction = null
+        transactionDialog.open()
     }
 
     function openEditTransactionDialog(txData) {
-        transactionDialog.editingTransaction = txData;
-        transactionDialog.open();
+        transactionDialog.editingTransaction = txData
+        transactionDialog.open()
     }
 
     function openAskFinlyDrawer(prompt, attached) {
         if (!SettingsMgr.aiEnabled) {
-            return;
+            return
         }
-        askFinlyDrawer.initialPrompt = prompt || "";
-        askFinlyDrawer.attachedTransactions = attached || [];
-        askFinlyDrawer.open();
+        askFinlyDrawer.initialPrompt = prompt || ""
+        askFinlyDrawer.attachedTransactions = attached || []
+        askFinlyDrawer.open()
     }
 
-    globalDrawer: GlobalSidebar {
-        activeView: root.activeView
-        activeFilter: root.activeFilter
+    RowLayout {
+        anchors.fill: parent
+        spacing: 0
 
-        onSelectView: (view) => root.navigateToView(view)
-        onSelectFilter: (filterId) => root.navigateToTransactions(filterId)
-        onOpenAddTransaction: root.openNewTransaction()
-        onOpenAddAccount: {
-            accountDialog.editingAccount = null;
-            accountDialog.open();
+        // Docked Sidebar on Widescreen
+        Rectangle {
+            visible: root.isWidescreen
+            Layout.preferredWidth: 264
+            Layout.fillHeight: true
+            color: FinlyTheme.cardColor
+
+            GlobalSidebar {
+                anchors.fill: parent
+                isModal: false
+                activeView: root.activeView
+                activeFilter: root.activeFilter
+
+                onSelectView: (view) => root.navigateToView(view)
+                onSelectFilter: (filterId) => root.navigateToTransactions(filterId)
+                onOpenAddTransaction: root.openNewTransaction()
+                onOpenAddAccount: {
+                    accountDialog.editingAccount = null
+                    accountDialog.open()
+                }
+                onOpenSettings: {
+                    settingsDialog.activeTab = 0
+                    settingsDialog.open()
+                }
+                onOpenAskFinly: root.openAskFinlyDrawer("", [])
+                onRequestEditAccount: (accountData) => {
+                    accountDialog.editingAccount = accountData
+                    accountDialog.open()
+                }
+                onRequestDeleteAccount: (accountId, accountName) => {
+                    root.pendingDeleteAccountId = accountId
+                    root.pendingDeleteAccountName = accountName
+                    deleteAccountPrompt.open()
+                }
+            }
+
+            Rectangle {
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                width: 1
+                color: FinlyTheme.borderColor
+            }
         }
-        onOpenSettings: {
-            settingsDialog.activeTab = 0;
-            settingsDialog.open();
+
+        // Main Content Area
+        StackView {
+            id: contentStack
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            initialItem: dashboardPageComponent
         }
-        onOpenAskFinly: root.openAskFinlyDrawer("", [])
-        onRequestEditAccount: (accountData) => {
-            accountDialog.editingAccount = accountData;
-            accountDialog.open();
-        }
-        onRequestDeleteAccount: (accountId, accountName) => {
-            root.pendingDeleteAccountId = accountId;
-            root.pendingDeleteAccountName = accountName;
-            deleteAccountPrompt.open();
+    }
+
+    // Mobile / Narrow Screen Sidebar Drawer
+    Drawer {
+        id: mobileDrawer
+        edge: Qt.LeftEdge
+        modal: true
+        width: Math.min(264, root.width * 0.82)
+        height: root.height
+        padding: 0
+
+        GlobalSidebar {
+            anchors.fill: parent
+            isModal: true
+            activeView: root.activeView
+            activeFilter: root.activeFilter
+
+            onCloseRequested: mobileDrawer.close()
+            onSelectView: (view) => root.navigateToView(view)
+            onSelectFilter: (filterId) => root.navigateToTransactions(filterId)
+            onOpenAddTransaction: root.openNewTransaction()
+            onOpenAddAccount: {
+                accountDialog.editingAccount = null
+                accountDialog.open()
+            }
+            onOpenSettings: {
+                settingsDialog.activeTab = 0
+                settingsDialog.open()
+            }
+            onOpenAskFinly: root.openAskFinlyDrawer("", [])
+            onRequestEditAccount: (accountData) => {
+                accountDialog.editingAccount = accountData
+                accountDialog.open()
+            }
+            onRequestDeleteAccount: (accountId, accountName) => {
+                root.pendingDeleteAccountId = accountId
+                root.pendingDeleteAccountName = accountName
+                deleteAccountPrompt.open()
+            }
         }
     }
 
     AskFinlyDrawer {
         id: askFinlyDrawer
         onOpenAiSettings: {
-            settingsDialog.activeTab = 1;
-            settingsDialog.open();
+            settingsDialog.activeTab = 1
+            settingsDialog.open()
         }
     }
 
     FileDialog {
         id: csvExportDialog
-        title: i18n("Export Transactions to CSV")
+        title: qsTr("Export Transactions to CSV")
         fileMode: FileDialog.SaveFile
-        nameFilters: [i18n("CSV Files (*.csv)")]
+        nameFilters: [qsTr("CSV Files (*.csv)")]
         onAccepted: {
-            var saved = CsvSvc.exportTransactionsToCsv(TransactionFilter, selectedFile.toString());
+            var saved = CsvSvc.exportTransactionsToCsv(TransactionFilter, selectedFile.toString())
             if (saved && saved.length > 0) {
-                showPassiveNotification(i18n("Exported to %1", saved));
+                root.showPassiveNotification(qsTr("Exported to %1").arg(saved))
             }
+        }
+    }
+
+    Popup {
+        id: toastPopup
+        anchors.centerIn: Overlay.overlay
+        y: root.height - height - 24
+        padding: FinlyTheme.mediumSpacing
+
+        background: Rectangle {
+            radius: 6
+            color: FinlyTheme.textColor
+            opacity: 0.9
+        }
+
+        contentItem: Label {
+            id: toastLabel
+            color: FinlyTheme.cardColor
+        }
+
+        Timer {
+            id: toastTimer
+            interval: 3000
+            onTriggered: toastPopup.close()
         }
     }
 
@@ -177,8 +291,8 @@ Kirigami.ApplicationWindow {
         id: accountDialog
         onAccountRenamed: (oldName, newName) => {
             if (root.activeFilter === "account:" + oldName) {
-                root.activeFilter = "account:" + newName;
-                TransactionFilter.filterAccount = newName;
+                root.activeFilter = "account:" + newName
+                TransactionFilter.filterAccount = newName
             }
         }
     }
@@ -191,15 +305,24 @@ Kirigami.ApplicationWindow {
     SettingsDialog { id: settingsDialog }
     ImportCsvDialog { id: importCsvDialog }
 
-    Kirigami.PromptDialog {
+    AppDialog {
         id: deleteAccountPrompt
-        title: i18n("Delete Account")
-        subtitle: i18n("Are you sure you want to delete \"%1\"?", root.pendingDeleteAccountName)
-        standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+        title: qsTr("Delete Account")
+        preferredWidth: 380
+        standardButtons: Dialog.Ok | Dialog.Cancel
+
+        bodyContent: [
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Are you sure you want to delete \"%1\"?").arg(root.pendingDeleteAccountName)
+                wrapMode: Text.WordWrap
+            }
+        ]
+
         onAccepted: {
-            Accounts.deleteAccount(root.pendingDeleteAccountId);
+            Accounts.deleteAccount(root.pendingDeleteAccountId)
             if (root.activeFilter === "account:" + root.pendingDeleteAccountName) {
-                root.navigateToTransactions("all");
+                root.navigateToTransactions("all")
             }
         }
     }
@@ -211,18 +334,18 @@ Kirigami.ApplicationWindow {
             onNavigateToTransactions: (filterId) => root.navigateToTransactions(filterId)
             onOpenAddTransaction: root.openNewTransaction()
             onOpenAddAccount: {
-                accountDialog.editingAccount = null;
-                accountDialog.open();
+                accountDialog.editingAccount = null
+                accountDialog.open()
             }
             onOpenAskFinly: (prompt) => root.openAskFinlyDrawer(prompt, [])
             onRequestEditAccount: (accountData) => {
-                accountDialog.editingAccount = accountData;
-                accountDialog.open();
+                accountDialog.editingAccount = accountData
+                accountDialog.open()
             }
             onRequestDeleteAccount: (accountId, accountName) => {
-                root.pendingDeleteAccountId = accountId;
-                root.pendingDeleteAccountName = accountName;
-                deleteAccountPrompt.open();
+                root.pendingDeleteAccountId = accountId
+                root.pendingDeleteAccountName = accountName
+                deleteAccountPrompt.open()
             }
         }
     }
@@ -242,12 +365,12 @@ Kirigami.ApplicationWindow {
         id: budgetsPageComponent
         BudgetsPage {
             onOpenAddBudget: {
-                budgetDialog.editingBudget = null;
-                budgetDialog.open();
+                budgetDialog.editingBudget = null
+                budgetDialog.open()
             }
             onOpenEditBudget: (budgetData) => {
-                budgetDialog.editingBudget = budgetData;
-                budgetDialog.open();
+                budgetDialog.editingBudget = budgetData
+                budgetDialog.open()
             }
             onNavigateToCategoryTransactions: (catName) => root.navigateToTransactions("category:" + catName)
         }
@@ -257,16 +380,16 @@ Kirigami.ApplicationWindow {
         id: categoriesPageComponent
         CategoriesPage {
             onOpenAddCategory: {
-                categoryDialog.editingCategory = null;
-                categoryDialog.open();
+                categoryDialog.editingCategory = null
+                categoryDialog.open()
             }
             onOpenEditCategory: (catData) => {
-                categoryDialog.editingCategory = catData;
-                categoryDialog.open();
+                categoryDialog.editingCategory = catData
+                categoryDialog.open()
             }
             onOpenDeleteCategory: (catData) => {
-                deleteCategoryDialog.targetCategory = catData;
-                deleteCategoryDialog.open();
+                deleteCategoryDialog.targetCategory = catData
+                deleteCategoryDialog.open()
             }
             onNavigateToCategoryTransactions: (catName) => root.navigateToTransactions("category:" + catName)
         }
@@ -277,12 +400,9 @@ Kirigami.ApplicationWindow {
         LoansPage {
             onOpenAddLoan: loanDialog.open()
             onOpenRecordPayment: (loanData) => {
-                loanPaymentDialog.targetLoan = loanData;
-                loanPaymentDialog.open();
+                loanPaymentDialog.targetLoan = loanData
+                loanPaymentDialog.open()
             }
         }
     }
-
-    pageStack.globalToolBar.style: Kirigami.ApplicationHeaderStyle.ToolBar
-    pageStack.initialPage: dashboardPageComponent
 }

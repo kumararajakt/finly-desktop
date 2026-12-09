@@ -1,12 +1,12 @@
 import QtQuick
-import QtQuick.Controls as Controls
+import QtQuick.Controls
 import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
+import "../components"
 
-Kirigami.ScrollablePage {
+AppPage {
     id: page
 
-    title: i18n("Transactions")
+    title: qsTr("Transactions")
 
     property bool showFilters: false
     property var selectedIds: []
@@ -19,605 +19,598 @@ Kirigami.ScrollablePage {
     signal exportCSV()
     signal openAskFinly(string prompt)
 
-    actions: [
-        Kirigami.Action {
+    pageActions: [
+        Action {
             text: TransactionFilter.activeFiltersCount > 0
-                ? i18n("Filters (%1)", TransactionFilter.activeFiltersCount)
-                : i18n("Filters")
-            icon.name: "view-filter"
+                ? qsTr("Filters (%1)").arg(TransactionFilter.activeFiltersCount)
+                : qsTr("Filters")
+            icon.source: FinlyTheme.icon("view-filter")
             checkable: true
             checked: page.showFilters
             onTriggered: page.showFilters = !page.showFilters
         },
-        Kirigami.Action {
-            text: i18n("Import CSV")
-            icon.name: "document-import"
+        Action {
+            text: qsTr("Import CSV")
+            icon.source: FinlyTheme.icon("document-import")
             onTriggered: page.openImportCSV()
         },
-        Kirigami.Action {
-            text: i18n("Export CSV")
-            icon.name: "document-export"
+        Action {
+            text: qsTr("Export CSV")
+            icon.source: FinlyTheme.icon("document-export")
             enabled: TransactionFilter.filteredCount > 0
             onTriggered: page.exportCSV()
         },
-        Kirigami.Action {
-            text: i18n("New Transaction")
-            icon.name: "list-add"
+        Action {
+            text: qsTr("New Transaction")
+            icon.source: FinlyTheme.icon("list-add")
             onTriggered: page.openAddTransaction()
         }
     ]
 
     function toggleSort(field) {
         if (page.sortField === field) {
-            page.sortAscending = !page.sortAscending;
+            page.sortAscending = !page.sortAscending
         } else {
-            page.sortField = field;
-            page.sortAscending = (field !== "date");
+            page.sortField = field
+            page.sortAscending = (field !== "date")
         }
-        TransactionFilter.sortByField(page.sortField, page.sortAscending);
+        TransactionFilter.sortByField(page.sortField, page.sortAscending)
     }
 
     function isSelected(txId) {
-        return page.selectedIds.indexOf(txId) !== -1;
+        return page.selectedIds.indexOf(txId) !== -1
     }
 
     function toggleRowSelection(txId) {
-        var copy = page.selectedIds.slice();
-        var idx = copy.indexOf(txId);
+        var copy = page.selectedIds.slice()
+        var idx = copy.indexOf(txId)
         if (idx === -1) {
-            copy.push(txId);
+            copy.push(txId)
         } else {
-            copy.splice(idx, 1);
+            copy.splice(idx, 1)
         }
-        page.selectedIds = copy;
+        page.selectedIds = copy
     }
 
-    ColumnLayout {
-        width: parent.width
-        spacing: Kirigami.Units.mediumSpacing
+    // Search & Segmented Filter Tabs
+    GridLayout {
+        Layout.fillWidth: true
+        columns: root.isWidescreen ? 2 : 1
+        columnSpacing: FinlyTheme.smallSpacing
+        rowSpacing: FinlyTheme.smallSpacing
 
-        // Search & Segmented Filter Tabs (responsive: single row on widescreen, stacked/wrapped on mobile)
-        GridLayout {
+        AppSearchField {
             Layout.fillWidth: true
-            columns: root.isWidescreen ? 2 : 1
-            columnSpacing: Kirigami.Units.smallSpacing
-            rowSpacing: Kirigami.Units.smallSpacing
+            placeholderText: qsTr("Search transactions...")
+            text: TransactionFilter.searchQuery
+            onTextChanged: TransactionFilter.searchQuery = text
+        }
 
-            Kirigami.SearchField {
+        Flow {
+            Layout.fillWidth: !root.isWidescreen
+            spacing: FinlyTheme.smallSpacing
+
+            Repeater {
+                model: [
+                    { id: "all", label: qsTr("All") },
+                    { id: "expense", label: qsTr("Expenses") },
+                    { id: "income", label: qsTr("Income") },
+                    { id: "transfer", label: qsTr("Transfers") },
+                    { id: "pending", label: qsTr("Pending") },
+                    { id: "flagged", label: qsTr("Flagged") }
+                ]
+
+                delegate: Button {
+                    required property var modelData
+                    text: modelData.label
+                    checkable: true
+                    checked: TransactionFilter.activeFilter === modelData.id
+                    onClicked: {
+                        root.activeFilter = modelData.id
+                        TransactionFilter.activeFilter = modelData.id
+                    }
+                }
+            }
+        }
+    }
+
+    // Collapsible Advanced Filters Panel
+    AppCard {
+        visible: page.showFilters
+        Layout.fillWidth: true
+
+        contentItem: ColumnLayout {
+            spacing: FinlyTheme.smallSpacing
+
+            RowLayout {
                 Layout.fillWidth: true
-                placeholderText: i18n("Search transactions...")
-                text: TransactionFilter.searchQuery
-                onTextChanged: TransactionFilter.searchQuery = text
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Advanced Filters")
+                    font.bold: true
+                }
+                ToolButton {
+                    visible: TransactionFilter.activeFiltersCount > 0
+                    text: qsTr("Reset all filters")
+                    onClicked: TransactionFilter.clearAllFilters()
+                }
+                ToolButton {
+                    icon.source: FinlyTheme.icon("window-close")
+                    onClicked: page.showFilters = false
+                }
             }
 
-            Flow {
-                Layout.fillWidth: !root.isWidescreen
-                spacing: Kirigami.Units.smallSpacing
+            GridLayout {
+                Layout.fillWidth: true
+                columns: root.isWidescreen ? 4 : (page.width > 480 ? 2 : 1)
+                columnSpacing: FinlyTheme.mediumSpacing
+                rowSpacing: FinlyTheme.smallSpacing
 
-                Repeater {
-                    model: [
-                        { id: "all", label: i18n("All") },
-                        { id: "expense", label: i18n("Expenses") },
-                        { id: "income", label: i18n("Income") },
-                        { id: "transfer", label: i18n("Transfers") },
-                        { id: "pending", label: i18n("Pending") },
-                        { id: "flagged", label: i18n("Flagged") }
-                    ]
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Label { text: qsTr("Account"); font.pixelSize: 11; opacity: 0.7 }
+                    ComboBox {
+                        Layout.fillWidth: true
+                        model: [""].concat(Accounts.accountNames())
+                        displayText: currentText === "" ? qsTr("All Accounts") : currentText
+                        onActivated: TransactionFilter.filterAccount = currentText
+                    }
+                }
 
-                    delegate: Controls.Button {
-                        required property var modelData
-                        text: modelData.label
-                        checkable: true
-                        checked: TransactionFilter.activeFilter === modelData.id
-                        onClicked: {
-                            root.activeFilter = modelData.id;
-                            TransactionFilter.activeFilter = modelData.id;
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Label { text: qsTr("Category"); font.pixelSize: 11; opacity: 0.7 }
+                    ComboBox {
+                        Layout.fillWidth: true
+                        model: [""].concat(Categories.categoryNames())
+                        displayText: currentText === "" ? qsTr("All Categories") : currentText
+                        onActivated: TransactionFilter.filterCategory = currentText
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Label { text: qsTr("Date Range"); font.pixelSize: 11; opacity: 0.7 }
+                    ComboBox {
+                        Layout.fillWidth: true
+                        textRole: "label"
+                        valueRole: "id"
+                        model: [
+                            { id: "all", label: qsTr("All Time") },
+                            { id: "this_month", label: qsTr("This Month") },
+                            { id: "last_month", label: qsTr("Last Month") },
+                            { id: "last_30_days", label: qsTr("Last 30 Days") },
+                            { id: "this_year", label: qsTr("This Year") },
+                            { id: "custom", label: qsTr("Custom Range") }
+                        ]
+                        onActivated: TransactionFilter.datePreset = currentValue
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Label { text: qsTr("Amount Range"); font.pixelSize: 11; opacity: 0.7 }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        TextField {
+                            Layout.fillWidth: true
+                            placeholderText: qsTr("Min")
+                            validator: DoubleValidator {}
+                            text: TransactionFilter.minAmount
+                            onTextChanged: TransactionFilter.minAmount = text
+                        }
+                        TextField {
+                            Layout.fillWidth: true
+                            placeholderText: qsTr("Max")
+                            validator: DoubleValidator {}
+                            text: TransactionFilter.maxAmount
+                            onTextChanged: TransactionFilter.maxAmount = text
                         }
                     }
+                }
+            }
+
+            // Custom Date Inputs
+            RowLayout {
+                visible: TransactionFilter.datePreset === "custom"
+                Layout.fillWidth: true
+                spacing: FinlyTheme.mediumSpacing
+
+                Label { text: qsTr("Start Date (YYYY-MM-DD):"); font.pixelSize: 11 }
+                TextField {
+                    placeholderText: "2026-01-01"
+                    text: TransactionFilter.customStartDate
+                    onTextChanged: TransactionFilter.customStartDate = text
+                }
+                Label { text: qsTr("End Date (YYYY-MM-DD):"); font.pixelSize: 11 }
+                TextField {
+                    placeholderText: "2026-12-31"
+                    text: TransactionFilter.customEndDate
+                    onTextChanged: TransactionFilter.customEndDate = text
                 }
             }
         }
+    }
 
-        // Collapsible Advanced Filters Panel
-        Kirigami.AbstractCard {
-            visible: page.showFilters
-            Layout.fillWidth: true
+    // Multi-Select Bar
+    AppInlineMessage {
+        visible: page.selectedIds.length > 0
+        Layout.fillWidth: true
+        type: AppInlineMessage.Information
+        text: qsTr("%1 transaction(s) selected").arg(page.selectedIds.length)
+        actions: [
+            Action {
+                enabled: SettingsMgr.aiEnabled
+                text: qsTr("Ask Finly about %1 selected").arg(page.selectedIds.length)
+                icon.source: FinlyTheme.icon("quickopen")
+                onTriggered: page.openAskFinly(qsTr("Review my %1 selected transactions.").arg(page.selectedIds.length))
+            },
+            Action {
+                text: qsTr("Clear")
+                icon.source: FinlyTheme.icon("edit-clear")
+                onTriggered: page.selectedIds = []
+            }
+        ]
+    }
 
-            contentItem: ColumnLayout {
-                spacing: Kirigami.Units.smallSpacing
+    // Empty State
+    AppPlaceholder {
+        visible: TransactionFilter.filteredCount === 0
+        Layout.fillWidth: true
+        Layout.topMargin: FinlyTheme.gridUnit * 3
+        iconName: "view-list-details"
+        text: Transactions.count === 0 ? qsTr("No transactions yet") : qsTr("No matching transactions")
+        explanation: Transactions.count === 0
+            ? qsTr("Add a transaction manually or import a CSV bank statement.")
+            : qsTr("Try adjusting your search or filter criteria.")
+        helpfulAction: Action {
+            text: qsTr("Add Transaction")
+            icon.source: FinlyTheme.icon("list-add")
+            onTriggered: page.openAddTransaction()
+        }
+    }
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    Controls.Label {
-                        Layout.fillWidth: true
-                        text: i18n("Advanced Filters")
-                        font.bold: true
-                    }
-                    Controls.ToolButton {
-                        visible: TransactionFilter.activeFiltersCount > 0
-                        text: i18n("Reset all filters")
-                        onClicked: TransactionFilter.clearAllFilters()
-                    }
-                    Controls.ToolButton {
-                        icon.name: "window-close"
-                        onClicked: page.showFilters = false
+    // Table Card
+    AppCard {
+        id: tableCard
+        visible: TransactionFilter.filteredCount > 0
+        Layout.fillWidth: true
+
+        readonly property int colCheckW: 32
+        readonly property int colDateW: 96
+        readonly property int colCatW: 140
+        readonly property int colAccW: 150
+        readonly property int colAmtW: 130
+        readonly property int colStatusW: 90
+        readonly property int colActionsW: SettingsMgr.aiEnabled ? 132 : 98
+
+        contentItem: ColumnLayout {
+            spacing: 0
+
+            RowLayout {
+                visible: root.isWidescreen
+                Layout.fillWidth: true
+                spacing: FinlyTheme.smallSpacing
+
+                CheckBox {
+                    Layout.preferredWidth: tableCard.colCheckW
+                    Layout.minimumWidth: tableCard.colCheckW
+                    Layout.maximumWidth: tableCard.colCheckW
+                    checked: page.selectedIds.length > 0 && page.selectedIds.length === TransactionFilter.filteredCount
+                    onToggled: {
+                        if (checked) {
+                            var all = []
+                            for (var i = 0; i < TransactionFilter.filteredCount; ++i) {
+                                all.push(TransactionFilter.data(TransactionFilter.index(i, 0), Qt.UserRole + 1))
+                            }
+                            page.selectedIds = all
+                        } else {
+                            page.selectedIds = []
+                        }
                     }
                 }
-
-                GridLayout {
+                ToolButton {
+                    text: qsTr("Date") + (page.sortField === "date" ? (page.sortAscending ? " ↑" : " ↓") : "")
+                    font.bold: true
+                    Layout.preferredWidth: tableCard.colDateW
+                    Layout.minimumWidth: tableCard.colDateW
+                    Layout.maximumWidth: tableCard.colDateW
+                    onClicked: page.toggleSort("date")
+                }
+                ToolButton {
+                    text: qsTr("Payee") + (page.sortField === "payee" ? (page.sortAscending ? " ↑" : " ↓") : "")
+                    font.bold: true
                     Layout.fillWidth: true
-                    columns: root.isWidescreen ? 4 : (page.width > 480 ? 2 : 1)
-                    columnSpacing: Kirigami.Units.mediumSpacing
-                    rowSpacing: Kirigami.Units.smallSpacing
+                    Layout.minimumWidth: 140
+                    Layout.preferredWidth: 100
+                    onClicked: page.toggleSort("payee")
+                }
+                ToolButton {
+                    text: qsTr("Category") + (page.sortField === "category" ? (page.sortAscending ? " ↑" : " ↓") : "")
+                    font.bold: true
+                    Layout.preferredWidth: tableCard.colCatW
+                    Layout.minimumWidth: tableCard.colCatW
+                    Layout.maximumWidth: tableCard.colCatW
+                    onClicked: page.toggleSort("category")
+                }
+                Label {
+                    text: qsTr("Account")
+                    font.bold: true
+                    Layout.preferredWidth: tableCard.colAccW
+                    Layout.minimumWidth: tableCard.colAccW
+                    Layout.maximumWidth: tableCard.colAccW
+                }
+                ToolButton {
+                    text: qsTr("Amount") + (page.sortField === "amount" ? (page.sortAscending ? " ↑" : " ↓") : "")
+                    font.bold: true
+                    Layout.preferredWidth: tableCard.colAmtW
+                    Layout.minimumWidth: tableCard.colAmtW
+                    Layout.maximumWidth: tableCard.colAmtW
+                    onClicked: page.toggleSort("amount")
+                }
+                ToolButton {
+                    text: qsTr("Status") + (page.sortField === "status" ? (page.sortAscending ? " ↑" : " ↓") : "")
+                    font.bold: true
+                    Layout.preferredWidth: tableCard.colStatusW
+                    Layout.minimumWidth: tableCard.colStatusW
+                    Layout.maximumWidth: tableCard.colStatusW
+                    onClicked: page.toggleSort("status")
+                }
+                Item {
+                    Layout.preferredWidth: tableCard.colActionsW
+                    Layout.minimumWidth: tableCard.colActionsW
+                    Layout.maximumWidth: tableCard.colActionsW
+                }
+            }
 
-                    ColumnLayout {
+            AppSeparator {
+                visible: root.isWidescreen
+            }
+
+            Repeater {
+                model: TransactionFilter
+
+                delegate: ColumnLayout {
+                    id: txRow
+                    required property string txId
+                    required property string date
+                    required property string payee
+                    required property string category
+                    required property string categoryColor
+                    required property string account
+                    required property string toAccount
+                    required property double amount
+                    required property string txType
+                    required property string status
+                    required property string notes
+
+                    Layout.fillWidth: true
+                    spacing: 0
+
+                    // Desktop Table Row
+                    RowLayout {
+                        visible: root.isWidescreen
                         Layout.fillWidth: true
-                        Controls.Label { text: i18n("Account"); font.pixelSize: 11; opacity: 0.7 }
-                        Controls.ComboBox {
+                        Layout.topMargin: 6
+                        Layout.bottomMargin: 6
+                        spacing: FinlyTheme.smallSpacing
+
+                        CheckBox {
+                            Layout.preferredWidth: tableCard.colCheckW
+                            Layout.minimumWidth: tableCard.colCheckW
+                            Layout.maximumWidth: tableCard.colCheckW
+                            checked: page.isSelected(txRow.txId)
+                            onToggled: page.toggleRowSelection(txRow.txId)
+                        }
+
+                        Label {
+                            text: txRow.date
+                            font.pixelSize: 12
+                            Layout.preferredWidth: tableCard.colDateW
+                            Layout.minimumWidth: tableCard.colDateW
+                            Layout.maximumWidth: tableCard.colDateW
+                        }
+
+                        ColumnLayout {
                             Layout.fillWidth: true
-                            model: [""].concat(Accounts.accountNames())
-                            displayText: currentText === "" ? i18n("All Accounts") : currentText
-                            onActivated: TransactionFilter.filterAccount = currentText
+                            Layout.minimumWidth: 140
+                            Layout.preferredWidth: 100
+                            spacing: 0
+                            Label {
+                                Layout.fillWidth: true
+                                text: txRow.payee
+                                font.bold: true
+                                elide: Text.ElideRight
+                            }
+                            Label {
+                                visible: txRow.notes.length > 0
+                                Layout.fillWidth: true
+                                text: txRow.notes
+                                font.pixelSize: 10
+                                opacity: 0.65
+                                elide: Text.ElideRight
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.preferredWidth: tableCard.colCatW
+                            Layout.minimumWidth: tableCard.colCatW
+                            Layout.maximumWidth: tableCard.colCatW
+                            spacing: 6
+                            Rectangle {
+                                width: 8
+                                height: 8
+                                radius: 4
+                                color: txRow.categoryColor || FinlyTheme.highlightColor
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                text: txRow.category
+                                font.pixelSize: 12
+                                elide: Text.ElideRight
+                            }
+                        }
+
+                        Label {
+                            Layout.preferredWidth: tableCard.colAccW
+                            Layout.minimumWidth: tableCard.colAccW
+                            Layout.maximumWidth: tableCard.colAccW
+                            text: txRow.txType === "transfer" && txRow.toAccount.length > 0
+                                ? txRow.account + " → " + txRow.toAccount
+                                : txRow.account
+                            font.pixelSize: 12
+                            opacity: 0.8
+                            elide: Text.ElideRight
+                        }
+
+                        Label {
+                            Layout.preferredWidth: tableCard.colAmtW
+                            Layout.minimumWidth: tableCard.colAmtW
+                            Layout.maximumWidth: tableCard.colAmtW
+                            horizontalAlignment: Text.AlignRight
+                            rightPadding: 8
+                            text: (txRow.amount > 0 && txRow.txType !== "transfer" ? "+" : "") + root.formatMoney(txRow.amount)
+                            font.bold: true
+                            elide: Text.ElideRight
+                            color: txRow.txType === "transfer"
+                                ? FinlyTheme.textColor
+                                : (txRow.amount >= 0 ? FinlyTheme.positiveTextColor : FinlyTheme.negativeTextColor)
+                        }
+
+                        Label {
+                            Layout.preferredWidth: tableCard.colStatusW
+                            Layout.minimumWidth: tableCard.colStatusW
+                            Layout.maximumWidth: tableCard.colStatusW
+                            horizontalAlignment: Text.AlignHCenter
+                            text: txRow.status.toUpperCase()
+                            font.pixelSize: 10
+                            font.bold: true
+                            color: txRow.status === "flagged"
+                                ? FinlyTheme.neutralTextColor
+                                : (txRow.status === "pending" ? FinlyTheme.disabledTextColor : FinlyTheme.positiveTextColor)
+                        }
+
+                        RowLayout {
+                            Layout.preferredWidth: tableCard.colActionsW
+                            Layout.minimumWidth: tableCard.colActionsW
+                            Layout.maximumWidth: tableCard.colActionsW
+                            spacing: 2
+
+                            ToolButton {
+                                visible: SettingsMgr.aiEnabled
+                                icon.source: FinlyTheme.icon("quickopen")
+                                ToolTip.visible: hovered
+                                ToolTip.text: qsTr("Review with Finly AI")
+                                onClicked: page.openAskFinly(qsTr("Review transaction at %1 for %2").arg(txRow.payee).arg(root.formatMoney(Math.abs(txRow.amount))))
+                            }
+
+                            ToolButton {
+                                icon.source: FinlyTheme.icon("document-edit")
+                                ToolTip.visible: hovered
+                                ToolTip.text: qsTr("Edit Transaction")
+                                onClicked: page.openEditTransaction({
+                                    id: txRow.txId,
+                                    date: txRow.date,
+                                    payee: txRow.payee,
+                                    category: txRow.category,
+                                    categoryColor: txRow.categoryColor,
+                                    account: txRow.account,
+                                    toAccount: txRow.toAccount,
+                                    amount: txRow.amount,
+                                    type: txRow.txType,
+                                    status: txRow.status,
+                                    notes: txRow.notes
+                                })
+                            }
+
+                            ToolButton {
+                                icon.source: FinlyTheme.icon("flag")
+                                ToolTip.visible: hovered
+                                ToolTip.text: txRow.status === "flagged" ? qsTr("Unflag") : qsTr("Flag")
+                                onClicked: Transactions.toggleFlagTransaction(txRow.txId)
+                            }
+
+                            ToolButton {
+                                icon.source: FinlyTheme.icon("edit-delete")
+                                ToolTip.visible: hovered
+                                ToolTip.text: qsTr("Delete Transaction")
+                                onClicked: Transactions.deleteTransaction(txRow.txId)
+                            }
                         }
                     }
 
+                    // Mobile / Narrow Compact Row
                     ColumnLayout {
+                        visible: !root.isWidescreen
                         Layout.fillWidth: true
-                        Controls.Label { text: i18n("Category"); font.pixelSize: 11; opacity: 0.7 }
-                        Controls.ComboBox {
-                            Layout.fillWidth: true
-                            model: [""].concat(Categories.categoryNames())
-                            displayText: currentText === "" ? i18n("All Categories") : currentText
-                            onActivated: TransactionFilter.filterCategory = currentText
-                        }
-                    }
+                        Layout.topMargin: 8
+                        Layout.bottomMargin: 8
+                        spacing: 4
 
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        Controls.Label { text: i18n("Date Range"); font.pixelSize: 11; opacity: 0.7 }
-                        Controls.ComboBox {
-                            Layout.fillWidth: true
-                            textRole: "label"
-                            valueRole: "id"
-                            model: [
-                                { id: "all", label: i18n("All Time") },
-                                { id: "this_month", label: i18n("This Month") },
-                                { id: "last_month", label: i18n("Last Month") },
-                                { id: "last_30_days", label: i18n("Last 30 Days") },
-                                { id: "this_year", label: i18n("This Year") },
-                                { id: "custom", label: i18n("Custom Range") }
-                            ]
-                            onActivated: TransactionFilter.datePreset = currentValue
-                        }
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        Controls.Label { text: i18n("Amount Range"); font.pixelSize: 11; opacity: 0.7 }
                         RowLayout {
                             Layout.fillWidth: true
-                            Controls.TextField {
-                                Layout.fillWidth: true
-                                placeholderText: i18n("Min")
-                                validator: DoubleValidator {}
-                                text: TransactionFilter.minAmount
-                                onTextChanged: TransactionFilter.minAmount = text
-                            }
-                            Controls.TextField {
-                                Layout.fillWidth: true
-                                placeholderText: i18n("Max")
-                                validator: DoubleValidator {}
-                                text: TransactionFilter.maxAmount
-                                onTextChanged: TransactionFilter.maxAmount = text
-                            }
-                        }
-                    }
-                }
+                            spacing: FinlyTheme.smallSpacing
 
-                // Custom Date Inputs
-                RowLayout {
-                    visible: TransactionFilter.datePreset === "custom"
-                    Layout.fillWidth: true
-                    spacing: Kirigami.Units.mediumSpacing
-
-                    Controls.Label { text: i18n("Start Date (YYYY-MM-DD):"); font.pixelSize: 11 }
-                    Controls.TextField {
-                        placeholderText: "2026-01-01"
-                        text: TransactionFilter.customStartDate
-                        onTextChanged: TransactionFilter.customStartDate = text
-                    }
-                    Controls.Label { text: i18n("End Date (YYYY-MM-DD):"); font.pixelSize: 11 }
-                    Controls.TextField {
-                        placeholderText: "2026-12-31"
-                        text: TransactionFilter.customEndDate
-                        onTextChanged: TransactionFilter.customEndDate = text
-                    }
-                }
-            }
-        }
-
-        // Multi-Select Bar
-        Kirigami.InlineMessage {
-            visible: page.selectedIds.length > 0
-            Layout.fillWidth: true
-            type: Kirigami.MessageType.Information
-            text: i18n("%1 transaction(s) selected", page.selectedIds.length)
-            actions: [
-                Kirigami.Action {
-                    visible: SettingsMgr.aiEnabled
-                    text: i18n("Ask Finly about %1 selected", page.selectedIds.length)
-                    icon.name: "quickopen"
-                    onTriggered: page.openAskFinly(i18n("Review my %1 selected transactions.", page.selectedIds.length))
-                },
-                Kirigami.Action {
-                    text: i18n("Clear")
-                    icon.name: "edit-clear"
-                    onTriggered: page.selectedIds = []
-                }
-            ]
-        }
-
-        // Empty State
-        Kirigami.PlaceholderMessage {
-            visible: TransactionFilter.filteredCount === 0
-            Layout.fillWidth: true
-            Layout.topMargin: Kirigami.Units.gridUnit * 3
-            icon.name: "view-list-details"
-            text: Transactions.count === 0 ? i18n("No transactions yet") : i18n("No matching transactions")
-            explanation: Transactions.count === 0
-                ? i18n("Add a transaction manually or import a CSV bank statement.")
-                : i18n("Try adjusting your search or filter criteria.")
-            helpfulAction: Kirigami.Action {
-                text: i18n("Add Transaction")
-                icon.name: "list-add"
-                onTriggered: page.openAddTransaction()
-            }
-        }
-
-        // Table Card
-        Kirigami.AbstractCard {
-            id: tableCard
-            visible: TransactionFilter.filteredCount > 0
-            Layout.fillWidth: true
-
-            readonly property int colCheckW: 32
-            readonly property int colDateW: 96
-            readonly property int colCatW: 140
-            readonly property int colAccW: 150
-            readonly property int colAmtW: 130
-            readonly property int colStatusW: 90
-            readonly property int colActionsW: SettingsMgr.aiEnabled ? 132 : 98
-
-            contentItem: ColumnLayout {
-                spacing: 0
-
-                RowLayout {
-                    visible: root.isWidescreen
-                    Layout.fillWidth: true
-                    spacing: Kirigami.Units.smallSpacing
-
-                    Controls.CheckBox {
-                        Layout.preferredWidth: tableCard.colCheckW
-                        Layout.minimumWidth: tableCard.colCheckW
-                        Layout.maximumWidth: tableCard.colCheckW
-                        checked: page.selectedIds.length > 0 && page.selectedIds.length === TransactionFilter.filteredCount
-                        onToggled: {
-                            if (checked) {
-                                var all = [];
-                                for (var i = 0; i < TransactionFilter.filteredCount; ++i) {
-                                    all.push(TransactionFilter.data(TransactionFilter.index(i, 0), Qt.UserRole + 1));
-                                }
-                                page.selectedIds = all;
-                            } else {
-                                page.selectedIds = [];
-                            }
-                        }
-                    }
-                    Controls.ToolButton {
-                        text: i18n("Date") + (page.sortField === "date" ? (page.sortAscending ? " ↑" : " ↓") : "")
-                        font.bold: true
-                        Layout.preferredWidth: tableCard.colDateW
-                        Layout.minimumWidth: tableCard.colDateW
-                        Layout.maximumWidth: tableCard.colDateW
-                        onClicked: page.toggleSort("date")
-                    }
-                    Controls.ToolButton {
-                        text: i18n("Payee") + (page.sortField === "payee" ? (page.sortAscending ? " ↑" : " ↓") : "")
-                        font.bold: true
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 140
-                        Layout.preferredWidth: 100
-                        onClicked: page.toggleSort("payee")
-                    }
-                    Controls.ToolButton {
-                        text: i18n("Category") + (page.sortField === "category" ? (page.sortAscending ? " ↑" : " ↓") : "")
-                        font.bold: true
-                        Layout.preferredWidth: tableCard.colCatW
-                        Layout.minimumWidth: tableCard.colCatW
-                        Layout.maximumWidth: tableCard.colCatW
-                        onClicked: page.toggleSort("category")
-                    }
-                    Controls.Label {
-                        text: i18n("Account")
-                        font.bold: true
-                        Layout.preferredWidth: tableCard.colAccW
-                        Layout.minimumWidth: tableCard.colAccW
-                        Layout.maximumWidth: tableCard.colAccW
-                    }
-                    Controls.ToolButton {
-                        text: i18n("Amount") + (page.sortField === "amount" ? (page.sortAscending ? " ↑" : " ↓") : "")
-                        font.bold: true
-                        Layout.preferredWidth: tableCard.colAmtW
-                        Layout.minimumWidth: tableCard.colAmtW
-                        Layout.maximumWidth: tableCard.colAmtW
-                        onClicked: page.toggleSort("amount")
-                    }
-                    Controls.ToolButton {
-                        text: i18n("Status") + (page.sortField === "status" ? (page.sortAscending ? " ↑" : " ↓") : "")
-                        font.bold: true
-                        Layout.preferredWidth: tableCard.colStatusW
-                        Layout.minimumWidth: tableCard.colStatusW
-                        Layout.maximumWidth: tableCard.colStatusW
-                        onClicked: page.toggleSort("status")
-                    }
-                    Item {
-                        Layout.preferredWidth: tableCard.colActionsW
-                        Layout.minimumWidth: tableCard.colActionsW
-                        Layout.maximumWidth: tableCard.colActionsW
-                    }
-                }
-
-                Kirigami.Separator {
-                    visible: root.isWidescreen
-                    Layout.fillWidth: true
-                }
-
-                Repeater {
-                    model: TransactionFilter
-
-                    delegate: ColumnLayout {
-                        id: txRow
-                        required property string txId
-                        required property string date
-                        required property string payee
-                        required property string category
-                        required property string categoryColor
-                        required property string account
-                        required property string toAccount
-                        required property double amount
-                        required property string txType
-                        required property string status
-                        required property string notes
-
-                        Layout.fillWidth: true
-                        spacing: 0
-
-                        // Desktop Table Row
-                        RowLayout {
-                            visible: root.isWidescreen
-                            Layout.fillWidth: true
-                            Layout.topMargin: 6
-                            Layout.bottomMargin: 6
-                            spacing: Kirigami.Units.smallSpacing
-
-                            Controls.CheckBox {
-                                Layout.preferredWidth: tableCard.colCheckW
-                                Layout.minimumWidth: tableCard.colCheckW
-                                Layout.maximumWidth: tableCard.colCheckW
+                            CheckBox {
                                 checked: page.isSelected(txRow.txId)
                                 onToggled: page.toggleRowSelection(txRow.txId)
                             }
-
-                            Controls.Label {
-                                text: txRow.date
-                                font.pixelSize: 12
-                                Layout.preferredWidth: tableCard.colDateW
-                                Layout.minimumWidth: tableCard.colDateW
-                                Layout.maximumWidth: tableCard.colDateW
-                            }
-
-                            ColumnLayout {
+                            Label {
                                 Layout.fillWidth: true
-                                Layout.minimumWidth: 140
-                                Layout.preferredWidth: 100
-                                spacing: 0
-                                Controls.Label {
-                                    Layout.fillWidth: true
-                                    text: txRow.payee
-                                    font.bold: true
-                                    elide: Text.ElideRight
-                                }
-                                Controls.Label {
-                                    visible: txRow.notes.length > 0
-                                    Layout.fillWidth: true
-                                    text: txRow.notes
-                                    font.pixelSize: 10
-                                    opacity: 0.65
-                                    elide: Text.ElideRight
-                                }
-                            }
-
-                            RowLayout {
-                                Layout.preferredWidth: tableCard.colCatW
-                                Layout.minimumWidth: tableCard.colCatW
-                                Layout.maximumWidth: tableCard.colCatW
-                                spacing: 6
-                                Rectangle {
-                                    width: 8
-                                    height: 8
-                                    radius: 4
-                                    color: txRow.categoryColor || Kirigami.Theme.highlightColor
-                                }
-                                Controls.Label {
-                                    Layout.fillWidth: true
-                                    text: txRow.category
-                                    font.pixelSize: 12
-                                    elide: Text.ElideRight
-                                }
-                            }
-
-                            Controls.Label {
-                                Layout.preferredWidth: tableCard.colAccW
-                                Layout.minimumWidth: tableCard.colAccW
-                                Layout.maximumWidth: tableCard.colAccW
-                                text: txRow.txType === "transfer" && txRow.toAccount.length > 0
-                                    ? txRow.account + " → " + txRow.toAccount
-                                    : txRow.account
-                                font.pixelSize: 12
-                                opacity: 0.8
+                                text: txRow.payee
+                                font.bold: true
                                 elide: Text.ElideRight
                             }
-
-                            Controls.Label {
-                                Layout.preferredWidth: tableCard.colAmtW
-                                Layout.minimumWidth: tableCard.colAmtW
-                                Layout.maximumWidth: tableCard.colAmtW
-                                horizontalAlignment: Text.AlignRight
-                                rightPadding: 8
+                            Label {
                                 text: (txRow.amount > 0 && txRow.txType !== "transfer" ? "+" : "") + root.formatMoney(txRow.amount)
                                 font.bold: true
-                                elide: Text.ElideRight
                                 color: txRow.txType === "transfer"
-                                    ? Kirigami.Theme.textColor
-                                    : (txRow.amount >= 0 ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.negativeTextColor)
-                            }
-
-                            Controls.Label {
-                                Layout.preferredWidth: tableCard.colStatusW
-                                Layout.minimumWidth: tableCard.colStatusW
-                                Layout.maximumWidth: tableCard.colStatusW
-                                horizontalAlignment: Text.AlignHCenter
-                                text: txRow.status.toUpperCase()
-                                font.pixelSize: 10
-                                font.bold: true
-                                color: txRow.status === "flagged"
-                                    ? Kirigami.Theme.neutralTextColor
-                                    : (txRow.status === "pending" ? Kirigami.Theme.disabledTextColor : Kirigami.Theme.positiveTextColor)
-                            }
-
-                            RowLayout {
-                                Layout.preferredWidth: tableCard.colActionsW
-                                Layout.minimumWidth: tableCard.colActionsW
-                                Layout.maximumWidth: tableCard.colActionsW
-                                spacing: 2
-
-                                Controls.ToolButton {
-                                    visible: SettingsMgr.aiEnabled
-                                    icon.name: "quickopen"
-                                    Controls.ToolTip.visible: hovered
-                                    Controls.ToolTip.text: i18n("Review with Finly AI")
-                                    onClicked: page.openAskFinly(i18n("Review transaction at %1 for %2", txRow.payee, root.formatMoney(Math.abs(txRow.amount))))
-                                }
-
-                                Controls.ToolButton {
-                                    icon.name: "document-edit"
-                                    Controls.ToolTip.visible: hovered
-                                    Controls.ToolTip.text: i18n("Edit Transaction")
-                                    onClicked: page.openEditTransaction({
-                                        id: txRow.txId,
-                                        date: txRow.date,
-                                        payee: txRow.payee,
-                                        category: txRow.category,
-                                        categoryColor: txRow.categoryColor,
-                                        account: txRow.account,
-                                        toAccount: txRow.toAccount,
-                                        amount: txRow.amount,
-                                        type: txRow.txType,
-                                        status: txRow.status,
-                                        notes: txRow.notes
-                                    })
-                                }
-
-                                Controls.ToolButton {
-                                    icon.name: "flag"
-                                    Controls.ToolTip.visible: hovered
-                                    Controls.ToolTip.text: txRow.status === "flagged" ? i18n("Unflag") : i18n("Flag")
-                                    onClicked: Transactions.toggleFlagTransaction(txRow.txId)
-                                }
-
-                                Controls.ToolButton {
-                                    icon.name: "edit-delete"
-                                    Controls.ToolTip.visible: hovered
-                                    Controls.ToolTip.text: i18n("Delete Transaction")
-                                    onClicked: Transactions.deleteTransaction(txRow.txId)
-                                }
+                                    ? FinlyTheme.textColor
+                                    : (txRow.amount >= 0 ? FinlyTheme.positiveTextColor : FinlyTheme.negativeTextColor)
                             }
                         }
 
-                        // Mobile / Narrow Compact Row
-                        ColumnLayout {
-                            visible: !root.isWidescreen
+                        RowLayout {
                             Layout.fillWidth: true
-                            Layout.topMargin: 8
-                            Layout.bottomMargin: 8
-                            spacing: 4
+                            Layout.leftMargin: 32
+                            spacing: FinlyTheme.smallSpacing
 
-                            RowLayout {
+                            Label {
+                                text: txRow.date + " · " + txRow.category + " · " + txRow.account
+                                font.pixelSize: 11
+                                opacity: 0.75
                                 Layout.fillWidth: true
-                                spacing: Kirigami.Units.smallSpacing
-
-                                Controls.CheckBox {
-                                    checked: page.isSelected(txRow.txId)
-                                    onToggled: page.toggleRowSelection(txRow.txId)
-                                }
-                                Controls.Label {
-                                    Layout.fillWidth: true
-                                    text: txRow.payee
-                                    font.bold: true
-                                    elide: Text.ElideRight
-                                }
-                                Controls.Label {
-                                    text: (txRow.amount > 0 && txRow.txType !== "transfer" ? "+" : "") + root.formatMoney(txRow.amount)
-                                    font.bold: true
-                                    color: txRow.txType === "transfer"
-                                        ? Kirigami.Theme.textColor
-                                        : (txRow.amount >= 0 ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.negativeTextColor)
-                                }
+                                elide: Text.ElideRight
                             }
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Layout.leftMargin: 32
-                                spacing: Kirigami.Units.smallSpacing
-
-                                Controls.Label {
-                                    text: txRow.date + " · " + txRow.category + " · " + txRow.account
-                                    font.pixelSize: 11
-                                    opacity: 0.75
-                                    Layout.fillWidth: true
-                                    elide: Text.ElideRight
-                                }
-                                Controls.ToolButton {
-                                    icon.name: "document-edit"
-                                    onClicked: page.openEditTransaction({
-                                        id: txRow.txId,
-                                        date: txRow.date,
-                                        payee: txRow.payee,
-                                        category: txRow.category,
-                                        categoryColor: txRow.categoryColor,
-                                        account: txRow.account,
-                                        toAccount: txRow.toAccount,
-                                        amount: txRow.amount,
-                                        type: txRow.txType,
-                                        status: txRow.status,
-                                        notes: txRow.notes
-                                    })
-                                }
-                                Controls.ToolButton {
-                                    icon.name: "flag"
-                                    onClicked: Transactions.toggleFlagTransaction(txRow.txId)
-                                }
-                                Controls.ToolButton {
-                                    icon.name: "edit-delete"
-                                    onClicked: Transactions.deleteTransaction(txRow.txId)
-                                }
+                            ToolButton {
+                                icon.source: FinlyTheme.icon("document-edit")
+                                onClicked: page.openEditTransaction({
+                                    id: txRow.txId,
+                                    date: txRow.date,
+                                    payee: txRow.payee,
+                                    category: txRow.category,
+                                    categoryColor: txRow.categoryColor,
+                                    account: txRow.account,
+                                    toAccount: txRow.toAccount,
+                                    amount: txRow.amount,
+                                    type: txRow.txType,
+                                    status: txRow.status,
+                                    notes: txRow.notes
+                                })
+                            }
+                            ToolButton {
+                                icon.source: FinlyTheme.icon("flag")
+                                onClicked: Transactions.toggleFlagTransaction(txRow.txId)
+                            }
+                            ToolButton {
+                                icon.source: FinlyTheme.icon("edit-delete")
+                                onClicked: Transactions.deleteTransaction(txRow.txId)
                             }
                         }
+                    }
 
-                        Kirigami.Separator {
-                    visible: root.isWidescreen
-                    Layout.fillWidth: true
-                }
+                    AppSeparator {
+                        visible: root.isWidescreen
                     }
                 }
             }
