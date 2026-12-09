@@ -7,8 +7,18 @@ on:
 
 jobs:
   flatpak:
-    name: Build Flatpak Bundle (x86_64)
+    name: Build Flatpak (${{ matrix.name }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: finly-desktop
+            manifest: com.kumar.finly.json
+            bundle: finly-desktop.flatpak
+          - name: finly-desktop-kirigami
+            manifest: com.kumar.finly.kirigami.json
+            bundle: finly-desktop-kirigami.flatpak
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -22,28 +32,29 @@ jobs:
 
       - name: Build Flatpak & Export Bundle
         run: |
-          flatpak-builder --user --repo=flatpak-repo --force-clean build-flatpak com.kumar.finly.json
-          flatpak build-bundle flatpak-repo finly-kde.flatpak com.kumar.finly
+          flatpak-builder --user --repo=flatpak-repo --force-clean build-flatpak "${{ matrix.manifest }}"
+          flatpak build-bundle flatpak-repo "${{ matrix.bundle }}" com.kumar.finly
 
       - name: Upload Flatpak Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: finly-flatpak-x86_64
-          path: finly-kde.flatpak
+          name: ${{ matrix.name }}-flatpak-x86_64
+          path: ${{ matrix.bundle }}
 
   release:
-    name: Attach Flatpak to Release
+    name: Attach Flatpaks to Release
     needs: [flatpak]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - name: Download Flatpak Bundle
+      - name: Download Flatpak Bundles
         uses: actions/download-artifact@v4
         with:
-          name: finly-flatpak-x86_64
+          pattern: "*-flatpak-x86_64"
           path: release-assets
+          merge-multiple: true
 
       - name: Upload to GitHub Release
         uses: softprops/action-gh-release@v2

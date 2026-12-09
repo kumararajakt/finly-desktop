@@ -7,10 +7,22 @@ on:
 
 jobs:
   appimage:
-    name: Build AppImage (x86_64)
+    name: Build AppImage (${{ matrix.name }})
     runs-on: ubuntu-latest
     container:
       image: almalinux:9
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: finly-desktop
+            use_kirigami: "OFF"
+            qml_path: src/qml
+            output: finly-desktop-x86_64.AppImage
+          - name: finly-desktop-kirigami
+            use_kirigami: "ON"
+            qml_path: src/kirigami
+            output: finly-desktop-kirigami-x86_64.AppImage
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -55,7 +67,8 @@ jobs:
             -DCMAKE_INSTALL_PREFIX=/usr \
             -DCMAKE_PREFIX_PATH=/root/CraftRoot \
             -DCMAKE_BUILD_TYPE=Release \
-            -DBUILD_TESTING=OFF
+            -DBUILD_TESTING=OFF \
+            -DUSE_KIRIGAMI=${{ matrix.use_kirigami }}
           cmake --build build
           DESTDIR="$PWD/AppDir" cmake --install build
 
@@ -72,10 +85,10 @@ jobs:
         shell: bash
         env:
           QMAKE: /root/CraftRoot/bin/qmake6
-          QML_SOURCES_PATHS: src/qml
+          QML_SOURCES_PATHS: ${{ matrix.qml_path }}
           QT_PLUGIN_PATH: /root/CraftRoot/plugins
           QML2_IMPORT_PATH: /root/CraftRoot/qml
-          OUTPUT: Finly-x86_64.AppImage
+          OUTPUT: ${{ matrix.output }}
           APPIMAGE_EXTRACT_AND_RUN: "1"
         run: |
           # Keep only SQLite driver so linuxdeploy-plugin-qt doesn't bundle unused DB drivers
@@ -94,22 +107,23 @@ jobs:
       - name: Upload AppImage Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: finly-appimage-x86_64
-          path: Finly-*.AppImage
+          name: ${{ matrix.name }}-appimage-x86_64
+          path: ${{ matrix.output }}
 
   release:
-    name: Attach AppImage to Release
+    name: Attach AppImages to Release
     needs: [appimage]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - name: Download AppImage
+      - name: Download AppImages
         uses: actions/download-artifact@v4
         with:
-          name: finly-appimage-x86_64
+          pattern: "*-appimage-x86_64"
           path: release-assets
+          merge-multiple: true
 
       - name: Upload to GitHub Release
         uses: softprops/action-gh-release@v2

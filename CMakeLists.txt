@@ -3,6 +3,12 @@ cmake_minimum_required(VERSION 3.20)
 project(finly VERSION 0.1.0 LANGUAGES CXX)
 
 option(USE_KIRIGAMI "Build with KDE Frameworks & Kirigami UI (OFF = pure Qt QML)" OFF)
+option(BUILD_ANDROID "Enable Android build" OFF)
+
+if(ANDROID AND NOT BUILD_ANDROID)
+    message(STATUS "Android build is disabled for now (pass -DBUILD_ANDROID=ON to enable).")
+    return()
+endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

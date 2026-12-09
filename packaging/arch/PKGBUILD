@@ -1,0 +1,86 @@
+# Maintainer: Finly Contributors <kumararaja.kt@gmail.com>
+pkgbase=finly-desktop
+pkgname=('finly-desktop' 'finly-desktop-kirigami')
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Local-first personal finance manager"
+arch=('x86_64' 'aarch64')
+url="https://github.com/kumar/finly-desktop-kde"
+license=('MIT')
+makedepends=(
+    'cmake'
+    'ninja'
+    'extra-cmake-modules'
+    'qt6-base'
+    'qt6-declarative'
+    'qt6-svg'
+    'kirigami'
+    'ki18n'
+    'kcoreaddons'
+    'kconfig'
+    'knotifications'
+    'qqc2-desktop-style'
+    'sqlite'
+)
+source=()
+
+_src_root() {
+    # Support both building from repo checkout (packaging/arch/PKGBUILD) and tarball
+    if [ -f "${startdir}/../../CMakeLists.txt" ]; then
+        realpath "${startdir}/../.."
+    else
+        echo "${srcdir}/${pkgbase}-${pkgver}"
+    fi
+}
+
+build() {
+    local src_dir
+    src_dir="$(_src_root)"
+
+    cmake -S "${src_dir}" -B "${srcdir}/build-qt" -G Ninja \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DUSE_KIRIGAMI=OFF
+    cmake --build "${srcdir}/build-qt"
+
+    cmake -S "${src_dir}" -B "${srcdir}/build-kirigami" -G Ninja \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DUSE_KIRIGAMI=ON
+    cmake --build "${srcdir}/build-kirigami"
+}
+
+check() {
+    ctest --test-dir "${srcdir}/build-qt" --output-on-failure
+    ctest --test-dir "${srcdir}/build-kirigami" --output-on-failure
+}
+
+package_finly-desktop() {
+    pkgdesc="Local-first personal finance manager (Pure Qt 6 QML)"
+    depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'sqlite')
+    provides=('finly')
+    conflicts=('finly-desktop-kirigami')
+
+    DESTDIR="${pkgdir}" cmake --install "${srcdir}/build-qt"
+}
+
+package_finly-desktop-kirigami() {
+    pkgdesc="Local-first personal finance manager (KDE Kirigami)"
+    depends=(
+        'qt6-base'
+        'qt6-declarative'
+        'qt6-svg'
+        'sqlite'
+        'kirigami'
+        'ki18n'
+        'kcoreaddons'
+        'kconfig'
+        'knotifications'
+        'qqc2-desktop-style'
+        'breeze-icons'
+    )
+    provides=('finly')
+    conflicts=('finly-desktop')
+
+    DESTDIR="${pkgdir}" cmake --install "${srcdir}/build-kirigami"
+}
