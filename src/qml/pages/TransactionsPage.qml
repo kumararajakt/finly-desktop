@@ -219,18 +219,21 @@ AppPage {
                 Layout.fillWidth: true
                 spacing: FinlyTheme.mediumSpacing
 
-                Label { text: qsTr("Start Date (YYYY-MM-DD):"); font.pixelSize: 11 }
-                TextField {
-                    placeholderText: "2026-01-01"
-                    text: TransactionFilter.customStartDate
-                    onTextChanged: TransactionFilter.customStartDate = text
+                Label { text: qsTr("Start Date:"); font.pixelSize: 11; opacity: 0.8 }
+                AppDatePicker {
+                    Layout.preferredWidth: 175
+                    placeholderText: qsTr("Start date")
+                    selectedDate: TransactionFilter.customStartDate
+                    onDateSelected: (isoDate) => TransactionFilter.customStartDate = isoDate
                 }
-                Label { text: qsTr("End Date (YYYY-MM-DD):"); font.pixelSize: 11 }
-                TextField {
-                    placeholderText: "2026-12-31"
-                    text: TransactionFilter.customEndDate
-                    onTextChanged: TransactionFilter.customEndDate = text
+                Label { text: qsTr("End Date:"); font.pixelSize: 11; opacity: 0.8 }
+                AppDatePicker {
+                    Layout.preferredWidth: 175
+                    placeholderText: qsTr("End date")
+                    selectedDate: TransactionFilter.customEndDate
+                    onDateSelected: (isoDate) => TransactionFilter.customEndDate = isoDate
                 }
+                Item { Layout.fillWidth: true }
             }
         }
     }

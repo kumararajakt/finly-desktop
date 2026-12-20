@@ -223,18 +223,21 @@ Kirigami.ScrollablePage {
                     Layout.fillWidth: true
                     spacing: Kirigami.Units.mediumSpacing
 
-                    Controls.Label { text: i18n("Start Date (YYYY-MM-DD):"); font.pixelSize: 11 }
-                    Controls.TextField {
-                        placeholderText: "2026-01-01"
-                        text: TransactionFilter.customStartDate
-                        onTextChanged: TransactionFilter.customStartDate = text
+                    Controls.Label { text: i18n("Start Date:"); font.pixelSize: 11; opacity: 0.8 }
+                    FinlyDatePicker {
+                        Layout.preferredWidth: 175
+                        placeholderText: i18n("Start date")
+                        selectedDate: TransactionFilter.customStartDate
+                        onDateSelected: (isoDate) => TransactionFilter.customStartDate = isoDate
                     }
-                    Controls.Label { text: i18n("End Date (YYYY-MM-DD):"); font.pixelSize: 11 }
-                    Controls.TextField {
-                        placeholderText: "2026-12-31"
-                        text: TransactionFilter.customEndDate
-                        onTextChanged: TransactionFilter.customEndDate = text
+                    Controls.Label { text: i18n("End Date:"); font.pixelSize: 11; opacity: 0.8 }
+                    FinlyDatePicker {
+                        Layout.preferredWidth: 175
+                        placeholderText: i18n("End date")
+                        selectedDate: TransactionFilter.customEndDate
+                        onDateSelected: (isoDate) => TransactionFilter.customEndDate = isoDate
                     }
+                    Item { Layout.fillWidth: true }
                 }
             }
         }

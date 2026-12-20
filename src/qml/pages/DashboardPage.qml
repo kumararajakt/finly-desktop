@@ -109,20 +109,20 @@ AppPage {
 
             Item { Layout.fillWidth: true }
 
-            Label { text: qsTr("From (YYYY-MM-DD):"); font.pixelSize: 11; opacity: 0.8 }
-            TextField {
-                Layout.preferredWidth: 140
-                placeholderText: "2026-01-01"
-                text: Transactions.dashboardStartDate
-                onTextChanged: Transactions.dashboardStartDate = text
+            Label { text: qsTr("From:"); font.pixelSize: 11; opacity: 0.8 }
+            AppDatePicker {
+                Layout.preferredWidth: 175
+                placeholderText: qsTr("Start date")
+                selectedDate: Transactions.dashboardStartDate
+                onDateSelected: (isoDate) => Transactions.dashboardStartDate = isoDate
             }
 
-            Label { text: qsTr("To (YYYY-MM-DD):"); font.pixelSize: 11; opacity: 0.8 }
-            TextField {
-                Layout.preferredWidth: 140
-                placeholderText: "2026-12-31"
-                text: Transactions.dashboardEndDate
-                onTextChanged: Transactions.dashboardEndDate = text
+            Label { text: qsTr("To:"); font.pixelSize: 11; opacity: 0.8 }
+            AppDatePicker {
+                Layout.preferredWidth: 175
+                placeholderText: qsTr("End date")
+                selectedDate: Transactions.dashboardEndDate
+                onDateSelected: (isoDate) => Transactions.dashboardEndDate = isoDate
             }
         }
     }

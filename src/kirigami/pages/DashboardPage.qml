@@ -113,20 +113,20 @@ Kirigami.ScrollablePage {
 
                 Item { Layout.fillWidth: true }
 
-                Controls.Label { text: i18n("From (YYYY-MM-DD):"); font.pixelSize: 11; opacity: 0.8 }
-                Controls.TextField {
-                    Layout.preferredWidth: 140
-                    placeholderText: "2026-01-01"
-                    text: Transactions.dashboardStartDate
-                    onTextChanged: Transactions.dashboardStartDate = text
+                Controls.Label { text: i18n("From:"); font.pixelSize: 11; opacity: 0.8 }
+                FinlyDatePicker {
+                    Layout.preferredWidth: 175
+                    placeholderText: i18n("Start date")
+                    selectedDate: Transactions.dashboardStartDate
+                    onDateSelected: (isoDate) => Transactions.dashboardStartDate = isoDate
                 }
 
-                Controls.Label { text: i18n("To (YYYY-MM-DD):"); font.pixelSize: 11; opacity: 0.8 }
-                Controls.TextField {
-                    Layout.preferredWidth: 140
-                    placeholderText: "2026-12-31"
-                    text: Transactions.dashboardEndDate
-                    onTextChanged: Transactions.dashboardEndDate = text
+                Controls.Label { text: i18n("To:"); font.pixelSize: 11; opacity: 0.8 }
+                FinlyDatePicker {
+                    Layout.preferredWidth: 175
+                    placeholderText: i18n("End date")
+                    selectedDate: Transactions.dashboardEndDate
+                    onDateSelected: (isoDate) => Transactions.dashboardEndDate = isoDate
                 }
             }
         }
