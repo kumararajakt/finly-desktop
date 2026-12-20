@@ -5,6 +5,7 @@
 #include "TransactionModel.h"
 
 #include <QAbstractListModel>
+#include <QHash>
 
 namespace Finly {
 
@@ -53,7 +54,14 @@ Q_SIGNALS:
     void categoryDeleted(const QString &oldName, const QString &reassignedTo);
 
 private:
+    struct CategoryStats {
+        int count = 0;
+        double spend = 0.0;
+        double income = 0.0;
+    };
+
     void save();
+    void rebuildStatsCache();
     bool syncFromTransactions(bool emitRowSignals);
     static QString paletteColorForName(const QString &name);
     static QVector<CategoryItem> defaultCategories();
@@ -61,6 +69,7 @@ private:
     DatabaseManager *m_db = nullptr;
     TransactionModel *m_txModel = nullptr;
     QVector<CategoryItem> m_categories;
+    QHash<QString, CategoryStats> m_statsCache;
 };
 
 } // namespace Finly

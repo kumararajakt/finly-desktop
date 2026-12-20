@@ -60,12 +60,34 @@ CategoryModel::CategoryModel(DatabaseManager *db, TransactionModel *txModel, QOb
 {
     if (m_txModel) {
         connect(m_txModel, &TransactionModel::transactionsChanged, this, [this]() {
+            rebuildStatsCache();
             syncFromTransactions(true);
             if (!m_categories.isEmpty()) {
                 Q_EMIT dataChanged(index(0), index(m_categories.size() - 1));
             }
             Q_EMIT categoriesChanged();
         });
+    }
+}
+
+void CategoryModel::rebuildStatsCache()
+{
+    m_statsCache.clear();
+    if (!m_txModel) {
+        return;
+    }
+    for (const auto &tx : m_txModel->items()) {
+        const QString norm = tx.category.trimmed().toLower();
+        if (norm.isEmpty()) {
+            continue;
+        }
+        auto &stats = m_statsCache[norm];
+        ++stats.count;
+        if (tx.amount < 0.0) {
+            stats.spend += std::abs(tx.amount);
+        } else if (tx.amount > 0.0 && tx.type != QStringLiteral("transfer")) {
+            stats.income += tx.amount;
+        }
     }
 }
 
@@ -84,27 +106,6 @@ QVariant CategoryModel::data(const QModelIndex &index, int role) const
     }
     const CategoryItem &cat = m_categories.at(index.row());
 
-    auto computeStats = [&]() -> std::tuple<int, double, double> {
-        if (!m_txModel) {
-            return {0, 0.0, 0.0};
-        }
-        int cnt = 0;
-        double spend = 0.0;
-        double income = 0.0;
-        const QString norm = cat.name.trimmed().toLower();
-        for (const auto &tx : m_txModel->items()) {
-            if (tx.category.trimmed().toLower() == norm) {
-                ++cnt;
-                if (tx.amount < 0.0) {
-                    spend += std::abs(tx.amount);
-                } else if (tx.amount > 0.0 && tx.type != QStringLiteral("transfer")) {
-                    income += tx.amount;
-                }
-            }
-        }
-        return {cnt, spend, income};
-    };
-
     switch (role) {
     case IdRole:
         return cat.id;
@@ -121,11 +122,11 @@ QVariant CategoryModel::data(const QModelIndex &index, int role) const
     case IsDefaultRole:
         return cat.isDefault;
     case TxCountRole:
-        return std::get<0>(computeStats());
+        return m_statsCache.value(cat.name.trimmed().toLower()).count;
     case TotalSpendRole:
-        return std::get<1>(computeStats());
+        return m_statsCache.value(cat.name.trimmed().toLower()).spend;
     case TotalIncomeRole:
-        return std::get<2>(computeStats());
+        return m_statsCache.value(cat.name.trimmed().toLower()).income;
     default:
         return {};
     }
@@ -191,6 +192,7 @@ void CategoryModel::load()
         m_categories = defaultCategories();
         save();
     }
+    rebuildStatsCache();
     syncFromTransactions(false);
     endResetModel();
     Q_EMIT categoriesChanged();

@@ -527,6 +527,48 @@ private Q_SLOTS:
         QCOMPARE(txs.rowCount(), 1);
         QCOMPARE(accounts.totalNetWorth(), 750.0);
     }
+
+    void testUpdateMissingTxAndLoanPaymentCleanup()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        DatabaseManager db;
+        QVERIFY(db.initialize(dir.filePath(QStringLiteral("test.db"))));
+
+        AccountModel accounts(&db);
+        accounts.addAccount(QStringLiteral("Checking"), QStringLiteral("checking"), 1000.0);
+        TransactionModel txs(&db, &accounts);
+
+        // Updating a non-existent transaction must fail and leave account balance untouched
+        QVERIFY(!txs.updateTransaction({
+            {QStringLiteral("id"), QStringLiteral("does-not-exist")},
+            {QStringLiteral("date"), QStringLiteral("2026-12-01")},
+            {QStringLiteral("payee"), QStringLiteral("Ghost")},
+            {QStringLiteral("category"), QStringLiteral("Other")},
+            {QStringLiteral("account"), QStringLiteral("Checking")},
+            {QStringLiteral("amount"), -500.0},
+            {QStringLiteral("type"), QStringLiteral("expense")},
+            {QStringLiteral("status"), QStringLiteral("cleared")},
+        }));
+        QCOMPARE(accounts.totalNetWorth(), 1000.0);
+
+        // Deleting a loan cleans up its orphaned payments both in memory and in DB
+        LoanModel loans(&db, &txs);
+        loans.addLoan(QStringLiteral("Sam"), QStringLiteral("lent"), 300.0, QStringLiteral("Checking"),
+                      QStringLiteral("2026-12-01"), QString(), QString());
+        const QString loanId = loans.index(0).data(LoanModel::IdRole).toString();
+        loans.recordPayment(loanId, 100.0, QStringLiteral("Checking"), QStringLiteral("2026-12-05"), QStringLiteral("Part 1"));
+        QCOMPARE(loans.paymentsForLoan(loanId).size(), 1);
+
+        loans.deleteLoan(loanId);
+        QCOMPARE(loans.rowCount(), 0);
+        QCOMPARE(loans.paymentsForLoan(loanId).size(), 0);
+
+        LoanModel reloaded(&db, &txs);
+        reloaded.load();
+        QCOMPARE(reloaded.paymentsForLoan(loanId).size(), 0);
+    }
 };
 
 QTEST_MAIN(FinlyTests)

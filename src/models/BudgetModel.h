@@ -5,6 +5,7 @@
 #include "TransactionModel.h"
 
 #include <QAbstractListModel>
+#include <QHash>
 
 namespace Finly {
 
@@ -62,11 +63,16 @@ Q_SIGNALS:
 
 private:
     void save();
+    void rebuildSpentCache();
+    double spentForBudget(const BudgetItem &b) const;
     QString computeStatus(double spent, double limit) const;
 
     DatabaseManager *m_db = nullptr;
     TransactionModel *m_txModel = nullptr;
     QVector<BudgetItem> m_budgets;
+    QHash<QString, double> m_monthlySpentCache;
+    QHash<QString, double> m_yearlySpentCache;
+    QHash<QString, double> m_allSpentCache;
 };
 
 } // namespace Finly

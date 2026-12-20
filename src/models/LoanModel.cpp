@@ -338,6 +338,13 @@ void LoanModel::deleteLoan(const QString &id)
             m_loans.removeAt(i);
             endRemoveRows();
             saveLoans();
+
+            const qsizetype prevPayCount = m_payments.size();
+            m_payments.removeIf([&id](const LoanPayment &p) { return p.loanId == id; });
+            if (m_payments.size() != prevPayCount) {
+                savePayments();
+            }
+
             Q_EMIT loansChanged();
             return;
         }

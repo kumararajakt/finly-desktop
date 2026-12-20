@@ -56,6 +56,17 @@ TrayService::TrayService(QObject *parent)
 #endif
 }
 
+TrayService::~TrayService()
+{
+#ifndef Q_OS_ANDROID
+    if (m_trayIcon) {
+        m_trayIcon->setContextMenu(nullptr);
+    }
+    delete m_menu;
+    m_menu = nullptr;
+#endif
+}
+
 bool TrayService::isAvailable() const
 {
 #ifdef Q_OS_ANDROID

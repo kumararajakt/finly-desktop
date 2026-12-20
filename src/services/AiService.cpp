@@ -32,16 +32,27 @@ AiService::AiService(SettingsManager *settings,
 
 bool AiService::busy() const
 {
-    return m_busy;
+    return m_activeRequests > 0;
 }
 
-void AiService::setBusy(bool b)
+void AiService::beginRequest()
 {
-    if (m_busy == b) {
+    const bool wasBusy = (m_activeRequests > 0);
+    ++m_activeRequests;
+    if (!wasBusy) {
+        Q_EMIT busyChanged();
+    }
+}
+
+void AiService::endRequest()
+{
+    if (m_activeRequests <= 0) {
         return;
     }
-    m_busy = b;
-    Q_EMIT busyChanged();
+    --m_activeRequests;
+    if (m_activeRequests == 0) {
+        Q_EMIT busyChanged();
+    }
 }
 
 QString AiService::buildFinancialContext() const
@@ -375,7 +386,7 @@ void AiService::sendChatMessage(const QString &prompt, const QVariantList &histo
         return;
     }
 
-    setBusy(true);
+    beginRequest();
     QString systemPrompt = QStringLiteral(
         "You are Finly AI, a helpful personal finance advisor inside the Finly desktop app. "
         "Use the user's real financial context below to answer concisely and accurately.\n\n") + buildFinancialContext();
@@ -397,7 +408,7 @@ void AiService::sendChatMessage(const QString &prompt, const QVariantList &histo
     msgs.append(QVariantMap{{QStringLiteral("role"), QStringLiteral("user")}, {QStringLiteral("content"), prompt}});
 
     sendPrompt(m_settings->aiConfig(), systemPrompt, msgs, [this](const QString &reply, const QString &err) {
-        setBusy(false);
+        endRequest();
         if (err.isEmpty() && m_notifications) {
             m_notifications->notify(QStringLiteral("Finly AI"), tr("Response ready"));
         }
@@ -411,7 +422,7 @@ void AiService::parseNaturalLanguageTransaction(const QString &text)
         Q_EMIT transactionParsed({}, tr("AI features are disabled."));
         return;
     }
-    setBusy(true);
+    beginRequest();
 
     const QString cats = m_categories ? m_categories->categoryNames().join(QStringLiteral(", ")) : QStringLiteral("Other");
     const QString accs = m_accounts ? m_accounts->accountNames().join(QStringLiteral(", ")) : QStringLiteral("Checking");
@@ -423,7 +434,7 @@ void AiService::parseNaturalLanguageTransaction(const QString &text)
 
     const QVariantList msgs = {QVariantMap{{QStringLiteral("role"), QStringLiteral("user")}, {QStringLiteral("content"), text}}};
     sendPrompt(m_settings->aiConfig(), sys, msgs, [this](const QString &reply, const QString &err) {
-        setBusy(false);
+        endRequest();
         if (!err.isEmpty()) {
             Q_EMIT transactionParsed({}, err);
             return;
@@ -449,7 +460,7 @@ void AiService::generateHealthDigest()
         Q_EMIT digestGenerated({}, tr("AI features are disabled."));
         return;
     }
-    setBusy(true);
+    beginRequest();
 
     const QString sys = QStringLiteral(
         "Analyze the user's financial snapshot and write a concise 3-bullet Financial Health Digest "
@@ -457,7 +468,7 @@ void AiService::generateHealthDigest()
     const QVariantList msgs = {QVariantMap{{QStringLiteral("role"), QStringLiteral("user")}, {QStringLiteral("content"), QStringLiteral("Generate my financial health digest.")}}};
 
     sendPrompt(m_settings->aiConfig(), sys, msgs, [this](const QString &reply, const QString &err) {
-        setBusy(false);
+        endRequest();
         Q_EMIT digestGenerated(reply, err);
     });
 }
@@ -468,7 +479,7 @@ void AiService::smartCategorizeBatch(const QVariantList &rows)
         Q_EMIT batchCategorized({}, tr("AI features are disabled."));
         return;
     }
-    setBusy(true);
+    beginRequest();
 
     const QString cats = m_categories ? m_categories->categoryNames().join(QStringLiteral(", ")) : QStringLiteral("Other");
     QString itemsStr;
@@ -486,7 +497,7 @@ void AiService::smartCategorizeBatch(const QVariantList &rows)
     const QVariantList msgs = {QVariantMap{{QStringLiteral("role"), QStringLiteral("user")}, {QStringLiteral("content"), itemsStr}}};
 
     sendPrompt(m_settings->aiConfig(), sys, msgs, [this](const QString &reply, const QString &err) {
-        setBusy(false);
+        endRequest();
         if (!err.isEmpty()) {
             Q_EMIT batchCategorized({}, err);
             return;

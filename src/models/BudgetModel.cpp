@@ -1,5 +1,6 @@
 #include "BudgetModel.h"
 
+#include <QDate>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -14,14 +15,62 @@ BudgetModel::BudgetModel(DatabaseManager *db, TransactionModel *txModel, QObject
     , m_db(db)
     , m_txModel(txModel)
 {
+    rebuildSpentCache();
     if (m_txModel) {
         connect(m_txModel, &TransactionModel::transactionsChanged, this, [this]() {
+            rebuildSpentCache();
             if (!m_budgets.isEmpty()) {
                 Q_EMIT dataChanged(index(0), index(m_budgets.size() - 1));
             }
             Q_EMIT budgetsChanged();
         });
     }
+}
+
+void BudgetModel::rebuildSpentCache()
+{
+    m_monthlySpentCache.clear();
+    m_yearlySpentCache.clear();
+    m_allSpentCache.clear();
+    if (!m_txModel) {
+        return;
+    }
+
+    const QDate today = QDate::currentDate();
+    const int curYear = today.year();
+    const int curMonth = today.month();
+
+    for (const auto &t : m_txModel->items()) {
+        if (t.amount >= 0.0 || t.type == QStringLiteral("transfer")) {
+            continue;
+        }
+        const QString norm = t.category.trimmed().toLower();
+        if (norm.isEmpty()) {
+            continue;
+        }
+        const double amt = std::abs(t.amount);
+        m_allSpentCache[norm] += amt;
+
+        const QDate txDate = QDate::fromString(t.date, Qt::ISODate);
+        if (txDate.isValid() && txDate.year() == curYear) {
+            m_yearlySpentCache[norm] += amt;
+            if (txDate.month() == curMonth) {
+                m_monthlySpentCache[norm] += amt;
+            }
+        }
+    }
+}
+
+double BudgetModel::spentForBudget(const BudgetItem &b) const
+{
+    const QString norm = b.category.trimmed().toLower();
+    if (b.period == QStringLiteral("yearly")) {
+        return m_yearlySpentCache.value(norm, 0.0);
+    }
+    if (b.period == QStringLiteral("all")) {
+        return m_allSpentCache.value(norm, 0.0);
+    }
+    return m_monthlySpentCache.value(norm, 0.0);
 }
 
 int BudgetModel::rowCount(const QModelIndex &parent) const
@@ -50,7 +99,7 @@ QVariant BudgetModel::data(const QModelIndex &index, int role) const
         return {};
     }
     const BudgetItem &b = m_budgets.at(index.row());
-    const double spent = m_txModel ? m_txModel->spentForCategory(b.category, b.period) : 0.0;
+    const double spent = spentForBudget(b);
     const double remaining = b.limit - spent;
     const int pct = b.limit > 0.0 ? qRound((spent / b.limit) * 100.0) : 0;
 
@@ -104,12 +153,9 @@ double BudgetModel::totalBudget() const
 
 double BudgetModel::totalSpent() const
 {
-    if (!m_txModel) {
-        return 0.0;
-    }
     double sum = 0.0;
     for (const auto &b : m_budgets) {
-        sum += m_txModel->spentForCategory(b.category, b.period);
+        sum += spentForBudget(b);
     }
     return sum;
 }
@@ -132,8 +178,7 @@ int BudgetModel::healthyCount() const
 {
     int count = 0;
     for (const auto &b : m_budgets) {
-        const double spent = m_txModel ? m_txModel->spentForCategory(b.category, b.period) : 0.0;
-        if (computeStatus(spent, b.limit) == QStringLiteral("healthy")) ++count;
+        if (computeStatus(spentForBudget(b), b.limit) == QStringLiteral("healthy")) ++count;
     }
     return count;
 }
@@ -142,8 +187,7 @@ int BudgetModel::warningCount() const
 {
     int count = 0;
     for (const auto &b : m_budgets) {
-        const double spent = m_txModel ? m_txModel->spentForCategory(b.category, b.period) : 0.0;
-        if (computeStatus(spent, b.limit) == QStringLiteral("warning")) ++count;
+        if (computeStatus(spentForBudget(b), b.limit) == QStringLiteral("warning")) ++count;
     }
     return count;
 }
@@ -152,8 +196,7 @@ int BudgetModel::overCount() const
 {
     int count = 0;
     for (const auto &b : m_budgets) {
-        const double spent = m_txModel ? m_txModel->spentForCategory(b.category, b.period) : 0.0;
-        if (computeStatus(spent, b.limit) == QStringLiteral("over")) ++count;
+        if (computeStatus(spentForBudget(b), b.limit) == QStringLiteral("over")) ++count;
     }
     return count;
 }
@@ -178,6 +221,7 @@ void BudgetModel::load()
             m_budgets.append(b);
         }
     }
+    rebuildSpentCache();
     endResetModel();
     Q_EMIT budgetsChanged();
 }

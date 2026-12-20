@@ -54,7 +54,8 @@ private:
 
     void sendPrompt(const AIConfig &cfg, const QString &systemPrompt, const QVariantList &messages, Callback cb);
     QString buildFinancialContext() const;
-    void setBusy(bool b);
+    void beginRequest();
+    void endRequest();
 
     QNetworkAccessManager *m_nam = nullptr;
     SettingsManager *m_settings = nullptr;
@@ -64,7 +65,7 @@ private:
     CategoryModel *m_categories = nullptr;
     LoanModel *m_loans = nullptr;
     NotificationService *m_notifications = nullptr;
-    bool m_busy = false;
+    int m_activeRequests = 0;
 };
 
 } // namespace Finly

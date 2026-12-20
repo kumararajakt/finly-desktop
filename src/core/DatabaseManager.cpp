@@ -122,6 +122,7 @@ bool DatabaseManager::isOpen() const
 
 QString DatabaseManager::lastError() const
 {
+    QMutexLocker locker(&m_mutex);
     return m_lastError;
 }
 
@@ -301,16 +302,20 @@ std::optional<Transaction> DatabaseManager::updateTransaction(const Transaction 
     QSqlQuery q(db);
     q.prepare(QStringLiteral("SELECT account, to_account, amount, tx_type FROM transactions WHERE id = ?"));
     q.addBindValue(txData.id);
-    if (q.exec() && q.next()) {
-        Transaction oldTx;
-        oldTx.account = q.value(0).toString();
-        oldTx.toAccount = q.value(1).toString();
-        oldTx.amount = q.value(2).toDouble();
-        oldTx.type = q.value(3).toString();
-        if (!applyTransactionBalanceEffect(db, oldTx, true)) {
-            db.rollback();
-            return std::nullopt;
-        }
+    if (!q.exec() || !q.next()) {
+        m_lastError = q.lastError().isValid() ? q.lastError().text() : QStringLiteral("Transaction not found");
+        db.rollback();
+        return std::nullopt;
+    }
+
+    Transaction oldTx;
+    oldTx.account = q.value(0).toString();
+    oldTx.toAccount = q.value(1).toString();
+    oldTx.amount = q.value(2).toDouble();
+    oldTx.type = q.value(3).toString();
+    if (!applyTransactionBalanceEffect(db, oldTx, true)) {
+        db.rollback();
+        return std::nullopt;
     }
 
     if (!applyTransactionBalanceEffect(db, txData, false)) {

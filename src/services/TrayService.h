@@ -16,6 +16,7 @@ class TrayService : public QObject
 
 public:
     explicit TrayService(QObject *parent = nullptr);
+    ~TrayService() override;
 
     bool isAvailable() const;
 
