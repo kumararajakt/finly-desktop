@@ -10,6 +10,8 @@
 #include "models/LoanModel.h"
 #include "models/TransactionModel.h"
 #include "services/CsvService.h"
+#include "services/NotificationService.h"
+#include "services/ReminderService.h"
 
 using namespace Finly;
 
@@ -639,6 +641,173 @@ private Q_SLOTS:
         QCOMPARE(fallbackReload.aiConfig().openaiApiKey, QStringLiteral("fallback-key"));
 
         SecretStore::setDisabledForTesting(false);
+    }
+
+    void testReminderScheduleMatching()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        DatabaseManager db;
+        QVERIFY(db.initialize(dir.filePath(QStringLiteral("rem.db"))));
+        NotificationService notify;
+        ReminderService rem(&db, &notify);
+
+        // Daily every 2 days starting 2026-12-01, ends on 2026-12-05
+        rem.saveConfig({
+            {QStringLiteral("enabled"), true},
+            {QStringLiteral("frequency"), QStringLiteral("day")},
+            {QStringLiteral("interval"), 2},
+            {QStringLiteral("starts"), QStringLiteral("2026-12-01")},
+            {QStringLiteral("endsMode"), QStringLiteral("on")},
+            {QStringLiteral("endsDate"), QStringLiteral("2026-12-05")},
+        });
+        QVERIFY(!rem.matchesSchedule(QDate(2026, 11, 30)));
+        QVERIFY(rem.matchesSchedule(QDate(2026, 12, 1)));
+        QVERIFY(!rem.matchesSchedule(QDate(2026, 12, 2)));
+        QVERIFY(rem.matchesSchedule(QDate(2026, 12, 3)));
+        QVERIFY(rem.matchesSchedule(QDate(2026, 12, 5)));
+        QVERIFY(!rem.matchesSchedule(QDate(2026, 12, 7)));
+
+        // Weekly on Mon (1) and Fri (5) every 2 weeks starting 2026-12-01 (Tue)
+        rem.saveConfig({
+            {QStringLiteral("frequency"), QStringLiteral("week")},
+            {QStringLiteral("interval"), 2},
+            {QStringLiteral("weekDays"), QVariantList{1, 5}},
+            {QStringLiteral("starts"), QStringLiteral("2026-12-01")},
+            {QStringLiteral("endsMode"), QStringLiteral("never")},
+        });
+        QVERIFY(rem.matchesSchedule(QDate(2026, 12, 4)));  // Fri of week 0
+        QVERIFY(!rem.matchesSchedule(QDate(2026, 12, 11))); // Fri of week 1 (skipped)
+        QVERIFY(rem.matchesSchedule(QDate(2026, 12, 14))); // Mon of week 2
+        QVERIFY(rem.matchesSchedule(QDate(2026, 12, 18))); // Fri of week 2
+
+        // Monthly on last Friday
+        rem.saveConfig({
+            {QStringLiteral("frequency"), QStringLiteral("month")},
+            {QStringLiteral("interval"), 1},
+            {QStringLiteral("monthMode"), QStringLiteral("weekday")},
+            {QStringLiteral("monthWeekOrdinal"), QStringLiteral("last")},
+            {QStringLiteral("monthWeekDay"), 5}, // Friday
+            {QStringLiteral("starts"), QStringLiteral("2026-12-01")},
+        });
+        QVERIFY(!rem.matchesSchedule(QDate(2026, 12, 18)));
+        QVERIFY(rem.matchesSchedule(QDate(2026, 12, 25))); // Last Friday of Dec 2026
+
+        // Yearly
+        rem.saveConfig({
+            {QStringLiteral("frequency"), QStringLiteral("year")},
+            {QStringLiteral("interval"), 1},
+            {QStringLiteral("starts"), QStringLiteral("2026-03-15")},
+        });
+        QVERIFY(rem.matchesSchedule(QDate(2026, 3, 15)));
+        QVERIFY(rem.matchesSchedule(QDate(2027, 3, 15)));
+        QVERIFY(!rem.matchesSchedule(QDate(2027, 3, 16)));
+    }
+
+    void testDatabaseBackupRestoreAndBalanceRollbacks()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString dbPath = dir.filePath(QStringLiteral("live.db"));
+        const QString backupPath = dir.filePath(QStringLiteral("backup.db"));
+
+        DatabaseManager db;
+        QVERIFY(db.initialize(dbPath));
+
+        AccountModel accounts(&db);
+        accounts.addAccount(QStringLiteral("Checking"), QStringLiteral("checking"), 1000.0);
+        accounts.addAccount(QStringLiteral("Savings"), QStringLiteral("savings"), 500.0);
+        TransactionModel txs(&db, &accounts);
+
+        // Add expense, edit amount & account, then delete -> verify exact balance rollback
+        QVERIFY(txs.addTransaction({
+            {QStringLiteral("date"), QStringLiteral("2026-12-05")},
+            {QStringLiteral("payee"), QStringLiteral("Shop")},
+            {QStringLiteral("category"), QStringLiteral("Shopping")},
+            {QStringLiteral("account"), QStringLiteral("Checking")},
+            {QStringLiteral("amount"), -100.0},
+            {QStringLiteral("type"), QStringLiteral("expense")},
+            {QStringLiteral("status"), QStringLiteral("cleared")},
+        }));
+        QCOMPARE(accounts.totalNetWorth(), 1400.0);
+
+        const QString txId = txs.index(0).data(TransactionModel::IdRole).toString();
+        QVERIFY(txs.updateTransaction({
+            {QStringLiteral("id"), txId},
+            {QStringLiteral("date"), QStringLiteral("2026-12-05")},
+            {QStringLiteral("payee"), QStringLiteral("Shop Updated")},
+            {QStringLiteral("category"), QStringLiteral("Shopping")},
+            {QStringLiteral("account"), QStringLiteral("Savings")},
+            {QStringLiteral("amount"), -250.0},
+            {QStringLiteral("type"), QStringLiteral("expense")},
+            {QStringLiteral("status"), QStringLiteral("cleared")},
+        }));
+        QCOMPARE(accounts.totalNetWorth(), 1250.0); // Checking back to 1000, Savings 500 - 250 = 250
+
+        // Take backup at known state (net worth 1250, 1 tx)
+        QVERIFY(db.backupDatabase(backupPath));
+        QVERIFY(QFile::exists(backupPath));
+
+        // Mutate live DB (delete transaction -> net worth 1500, 0 txs)
+        QVERIFY(txs.deleteTransaction(txId));
+        QCOMPARE(accounts.totalNetWorth(), 1500.0);
+        QCOMPARE(txs.rowCount(), 0);
+
+        // Reject invalid non-SQLite file without corrupting live DB
+        const QString badFile = dir.filePath(QStringLiteral("bad.db"));
+        {
+            QFile f(badFile);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("not a sqlite file");
+        }
+        QVERIFY(!db.restoreDatabase(badFile));
+        accounts.refresh();
+        QCOMPARE(accounts.totalNetWorth(), 1500.0);
+
+        // Restore real backup -> back to 1250 and 1 tx
+        QVERIFY(db.restoreDatabase(backupPath));
+        accounts.refresh();
+        txs.refresh();
+        QCOMPARE(accounts.totalNetWorth(), 1250.0);
+        QCOMPARE(txs.rowCount(), 1);
+        QCOMPARE(txs.index(0).data(TransactionModel::PayeeRole).toString(), QStringLiteral("Shop Updated"));
+    }
+
+    void testCsvRfc4180EdgeCasesAndRoundTrip()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        DatabaseManager db;
+        QVERIFY(db.initialize(dir.filePath(QStringLiteral("csv.db"))));
+        AccountModel accounts(&db);
+        accounts.addAccount(QStringLiteral("Checking"), QStringLiteral("checking"), 1000.0);
+        TransactionModel txs(&db, &accounts);
+
+        // Payee with comma & quotes, notes with newline
+        QVERIFY(txs.addTransaction({
+            {QStringLiteral("date"), QStringLiteral("2026-12-10")},
+            {QStringLiteral("payee"), QStringLiteral("Acme, \"Best\" Corp")},
+            {QStringLiteral("category"), QStringLiteral("Shopping")},
+            {QStringLiteral("account"), QStringLiteral("Checking")},
+            {QStringLiteral("amount"), -42.50},
+            {QStringLiteral("type"), QStringLiteral("expense")},
+            {QStringLiteral("status"), QStringLiteral("cleared")},
+            {QStringLiteral("notes"), QStringLiteral("Line 1\nLine 2, detail")},
+        }));
+
+        CsvService csv;
+        const QString exported = dir.filePath(QStringLiteral("export.csv"));
+        QCOMPARE(csv.exportTransactionsToCsv(&txs, exported), exported);
+
+        const QVariantMap parsed = csv.parseCsvFile(exported);
+        QVERIFY(parsed.value(QStringLiteral("ok")).toBool());
+        const QVariantList rows = parsed.value(QStringLiteral("rows")).toList();
+        QCOMPARE(rows.size(), 1);
+        const QVariantMap row = rows.first().toMap();
+        QCOMPARE(row.value(QStringLiteral("Payee")).toString(), QStringLiteral("Acme, \"Best\" Corp"));
+        QCOMPARE(row.value(QStringLiteral("Notes")).toString(), QStringLiteral("Line 1\nLine 2, detail"));
+        QCOMPARE(row.value(QStringLiteral("Amount")).toString(), QStringLiteral("-42.50"));
     }
 };
 

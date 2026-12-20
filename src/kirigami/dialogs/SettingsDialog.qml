@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls as Controls
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 
@@ -146,6 +147,50 @@ Kirigami.Dialog {
                 visible: TraySvc.available
                 Kirigami.FormData.label: i18n("System Tray:")
                 text: i18n("Minimize to system tray when closing window")
+            }
+
+            RowLayout {
+                Kirigami.FormData.label: i18n("Data Backup:")
+                spacing: Kirigami.Units.smallSpacing
+                Controls.Button {
+                    text: i18n("Export Backup...")
+                    icon.name: "document-export"
+                    onClicked: backupSaveDialog.open()
+                }
+                Controls.Button {
+                    text: i18n("Restore Backup...")
+                    icon.name: "document-import"
+                    onClicked: backupRestoreDialog.open()
+                }
+            }
+        }
+
+        FileDialog {
+            id: backupSaveDialog
+            title: i18n("Export Finly Database Backup")
+            fileMode: FileDialog.SaveFile
+            nameFilters: [i18n("Finly Backup (*.db)"), i18n("All Files (*)")]
+            onAccepted: {
+                if (DbMgr.backupDatabase(selectedFile.toString())) {
+                    root.showPassiveNotification(i18n("Backup saved successfully"));
+                } else {
+                    root.showPassiveNotification(i18n("Backup failed"));
+                }
+            }
+        }
+
+        FileDialog {
+            id: backupRestoreDialog
+            title: i18n("Restore Finly Database Backup")
+            fileMode: FileDialog.OpenFile
+            nameFilters: [i18n("Finly Backup (*.db)"), i18n("All Files (*)")]
+            onAccepted: {
+                if (DbMgr.restoreDatabase(selectedFile.toString())) {
+                    root.showPassiveNotification(i18n("Backup restored successfully"));
+                    dialog.close();
+                } else {
+                    root.showPassiveNotification(i18n("Invalid or unreadable backup file"));
+                }
             }
         }
 

@@ -34,6 +34,8 @@ if(ANDROID OR NOT USE_KIRIGAMI)
     )
 endif()
 
+target_compile_definitions(finly PRIVATE FINLY_VERSION="${PROJECT_VERSION}")
+
 if(USE_KIRIGAMI)
     target_compile_definitions(finly PRIVATE USE_KIRIGAMI)
 

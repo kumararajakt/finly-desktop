@@ -7,7 +7,7 @@
   <summary>Local-first personal finance manager</summary>
   <description>
     <p>
-      Finly is a local-first personal finance manager built with KDE Kirigami and SQLite.
+      Finly is a local-first personal finance manager built with Qt 6 and SQLite.
       Track accounts, transactions, transfers, budgets, categories, and personal loans with optional AI assistance.
     </p>
   </description>

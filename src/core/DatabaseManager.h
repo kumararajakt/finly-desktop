@@ -22,6 +22,14 @@ public:
     bool initialize(const QString &dbPath = QString());
     bool isOpen() const;
     QString lastError() const;
+    Q_INVOKABLE QString databasePath() const;
+    Q_INVOKABLE bool backupDatabase(const QString &destFileUrl);
+    Q_INVOKABLE bool restoreDatabase(const QString &srcFileUrl);
+
+Q_SIGNALS:
+    void databaseRestored();
+
+public:
 
     // Transactions
     QVector<Transaction> getTransactions();
@@ -44,10 +52,12 @@ public:
     bool setSetting(const QString &key, const QString &value);
 
 private:
+    bool openAndSetupUnlocked(const QString &resolvedPath);
     QString inferAccountType(const QString &accountName) const;
     bool applyTransactionBalanceEffect(QSqlDatabase &db, const Transaction &txData, bool revert);
 
     QString m_connectionName;
+    QString m_dbPath;
     QString m_lastError;
     mutable QMutex m_mutex;
 };

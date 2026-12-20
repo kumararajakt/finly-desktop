@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(finly VERSION 0.1.0 LANGUAGES CXX)
+project(finly VERSION 0.4.0 LANGUAGES CXX)
 
 option(USE_KIRIGAMI "Build with KDE Frameworks & Kirigami UI (OFF = pure Qt QML)" OFF)
 option(BUILD_ANDROID "Enable Android build" OFF)

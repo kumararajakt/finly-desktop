@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import "../components"
 
@@ -164,6 +165,50 @@ AppDialog {
                 id: traySwitch
                 visible: TraySvc.available
                 text: qsTr("Minimize to system tray when closing window")
+            }
+
+            Label { text: qsTr("Data Backup:") }
+            RowLayout {
+                spacing: FinlyTheme.smallSpacing
+                Button {
+                    text: qsTr("Export Backup...")
+                    icon.source: FinlyTheme.icon("document-export")
+                    onClicked: backupSaveDialog.open()
+                }
+                Button {
+                    text: qsTr("Restore Backup...")
+                    icon.source: FinlyTheme.icon("document-import")
+                    onClicked: backupRestoreDialog.open()
+                }
+            }
+        },
+
+        FileDialog {
+            id: backupSaveDialog
+            title: qsTr("Export Finly Database Backup")
+            fileMode: FileDialog.SaveFile
+            nameFilters: [qsTr("Finly Backup (*.db)"), qsTr("All Files (*)")]
+            onAccepted: {
+                if (DbMgr.backupDatabase(selectedFile.toString())) {
+                    root.showPassiveNotification(qsTr("Backup saved successfully"))
+                } else {
+                    root.showPassiveNotification(qsTr("Backup failed"))
+                }
+            }
+        },
+
+        FileDialog {
+            id: backupRestoreDialog
+            title: qsTr("Restore Finly Database Backup")
+            fileMode: FileDialog.OpenFile
+            nameFilters: [qsTr("Finly Backup (*.db)"), qsTr("All Files (*)")]
+            onAccepted: {
+                if (DbMgr.restoreDatabase(selectedFile.toString())) {
+                    root.showPassiveNotification(qsTr("Backup restored successfully"))
+                    dialog.close()
+                } else {
+                    root.showPassiveNotification(qsTr("Invalid or unreadable backup file"))
+                }
             }
         },
 

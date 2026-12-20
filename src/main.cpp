@@ -106,7 +106,7 @@ int main(int argc, char *argv[])
     KAboutData aboutData(
         QStringLiteral("finly"),
         i18n("Finly"),
-        QStringLiteral("0.1.0"),
+        QStringLiteral(FINLY_VERSION),
         i18n("Local-first personal finance manager"),
         KAboutLicense::MIT,
         i18n("© 2026 Finly Contributors")
@@ -116,7 +116,7 @@ int main(int argc, char *argv[])
     KAboutData::setApplicationData(aboutData);
 #else
     QCoreApplication::setApplicationName(QStringLiteral("finly"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("0.1.0"));
+    QCoreApplication::setApplicationVersion(QStringLiteral(FINLY_VERSION));
     QCoreApplication::setOrganizationDomain(QStringLiteral("kumar.com"));
     QGuiApplication::setDesktopFileName(QStringLiteral("com.kumar.finly"));
 #endif
@@ -214,12 +214,23 @@ int main(int argc, char *argv[])
 #endif
     Finly::AiService aiService(&settingsMgr, &accountModel, &transactionModel, &budgetModel, &categoryModel, &loanModel, &notificationService);
 
+    QObject::connect(&db, &Finly::DatabaseManager::databaseRestored, &app, [&]() {
+        settingsMgr.load();
+        accountModel.refresh();
+        transactionModel.refresh();
+        budgetModel.load();
+        categoryModel.load();
+        loanModel.load();
+        reminderService.load();
+    });
+
     QQmlApplicationEngine engine;
 #ifdef USE_KIRIGAMI
     KLocalization::setupLocalizedContext(&engine);
 #else
     engine.addImageProvider(QStringLiteral("finlyicon"), new FinlyIconProvider());
 #endif
+    engine.rootContext()->setContextProperty(QStringLiteral("DbMgr"), &db);
     engine.rootContext()->setContextProperty(QStringLiteral("SettingsMgr"), &settingsMgr);
     engine.rootContext()->setContextProperty(QStringLiteral("Accounts"), &accountModel);
     engine.rootContext()->setContextProperty(QStringLiteral("Transactions"), &transactionModel);

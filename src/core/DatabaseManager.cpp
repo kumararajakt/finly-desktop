@@ -4,9 +4,11 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QMutexLocker>
+#include <QSet>
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QStandardPaths>
+#include <QUrl>
 #include <QUuid>
 #include <cmath>
 
@@ -42,6 +44,22 @@ bool DatabaseManager::initialize(const QString &dbPath)
         resolvedPath = dataDir + QStringLiteral("/finly.db");
     } else {
         QDir().mkpath(QFileInfo(resolvedPath).absolutePath());
+    }
+
+    m_dbPath = resolvedPath;
+    return openAndSetupUnlocked(resolvedPath);
+}
+
+bool DatabaseManager::openAndSetupUnlocked(const QString &resolvedPath)
+{
+    if (QSqlDatabase::contains(m_connectionName)) {
+        {
+            QSqlDatabase oldDb = QSqlDatabase::database(m_connectionName, false);
+            if (oldDb.isOpen()) {
+                oldDb.close();
+            }
+        }
+        QSqlDatabase::removeDatabase(m_connectionName);
     }
 
     QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), m_connectionName);
@@ -128,6 +146,132 @@ QString DatabaseManager::lastError() const
 {
     QMutexLocker locker(&m_mutex);
     return m_lastError;
+}
+
+QString DatabaseManager::databasePath() const
+{
+    QMutexLocker locker(&m_mutex);
+    return m_dbPath;
+}
+
+bool DatabaseManager::backupDatabase(const QString &destFileUrl)
+{
+    QString destPath = destFileUrl.trimmed();
+    if (destPath.startsWith(QStringLiteral("file://"))) {
+        destPath = QUrl(destPath).toLocalFile();
+    }
+    if (destPath.isEmpty()) {
+        return false;
+    }
+
+    QMutexLocker locker(&m_mutex);
+    if (QFileInfo(destPath).absoluteFilePath() == QFileInfo(m_dbPath).absoluteFilePath()) {
+        m_lastError = QStringLiteral("Backup destination cannot overwrite the active database.");
+        return false;
+    }
+
+    QDir().mkpath(QFileInfo(destPath).absolutePath());
+    if (QFile::exists(destPath)) {
+        QFile::remove(destPath);
+    }
+
+    QSqlDatabase db = QSqlDatabase::database(m_connectionName);
+    QSqlQuery q(db);
+    q.prepare(QStringLiteral("VACUUM INTO ?"));
+    q.addBindValue(destPath);
+    if (!q.exec()) {
+        m_lastError = q.lastError().text();
+        return false;
+    }
+
+    QFile::setPermissions(destPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    return true;
+}
+
+bool DatabaseManager::restoreDatabase(const QString &srcFileUrl)
+{
+    QString srcPath = srcFileUrl.trimmed();
+    if (srcPath.startsWith(QStringLiteral("file://"))) {
+        srcPath = QUrl(srcPath).toLocalFile();
+    }
+    if (srcPath.isEmpty() || !QFile::exists(srcPath)) {
+        QMutexLocker locker(&m_mutex);
+        m_lastError = QStringLiteral("Backup file does not exist.");
+        return false;
+    }
+
+    // Validate that the selected file is a valid Finly SQLite database before touching the active DB
+    const QString verifyConn = QStringLiteral("finly_verify_") + QUuid::createUuid().toString(QUuid::Id128);
+    bool validSchema = false;
+    {
+        QSqlDatabase vdb = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), verifyConn);
+        vdb.setDatabaseName(srcPath);
+        vdb.setConnectOptions(QStringLiteral("QSQLITE_OPEN_READONLY"));
+        if (vdb.open()) {
+            QSqlQuery vq(vdb);
+            if (vq.exec(QStringLiteral("SELECT name FROM sqlite_master WHERE type='table'"))) {
+                QSet<QString> tables;
+                while (vq.next()) {
+                    tables.insert(vq.value(0).toString());
+                }
+                validSchema = tables.contains(QStringLiteral("accounts"))
+                    && tables.contains(QStringLiteral("transactions"))
+                    && tables.contains(QStringLiteral("settings"));
+            }
+            vdb.close();
+        }
+    }
+    QSqlDatabase::removeDatabase(verifyConn);
+
+    if (!validSchema) {
+        QMutexLocker locker(&m_mutex);
+        m_lastError = QStringLiteral("Selected file is not a valid Finly database backup.");
+        return false;
+    }
+
+    {
+        QMutexLocker locker(&m_mutex);
+        if (QFileInfo(srcPath).absoluteFilePath() == QFileInfo(m_dbPath).absoluteFilePath()) {
+            return true;
+        }
+
+        // Close active DB before replacing file
+        if (QSqlDatabase::contains(m_connectionName)) {
+            {
+                QSqlDatabase db = QSqlDatabase::database(m_connectionName, false);
+                if (db.isOpen()) {
+                    db.close();
+                }
+            }
+            QSqlDatabase::removeDatabase(m_connectionName);
+        }
+
+        const QString safetyBackup = m_dbPath + QStringLiteral(".pre-restore.bak");
+        QFile::remove(safetyBackup);
+        if (QFile::exists(m_dbPath)) {
+            QFile::copy(m_dbPath, safetyBackup);
+        }
+
+        QFile::remove(m_dbPath + QStringLiteral("-wal"));
+        QFile::remove(m_dbPath + QStringLiteral("-shm"));
+        QFile::remove(m_dbPath);
+
+        if (!QFile::copy(srcPath, m_dbPath) || !openAndSetupUnlocked(m_dbPath)) {
+            QFile::remove(m_dbPath);
+            if (QFile::exists(safetyBackup)) {
+                QFile::copy(safetyBackup, m_dbPath);
+            }
+            openAndSetupUnlocked(m_dbPath);
+            QFile::remove(safetyBackup);
+            m_lastError = QStringLiteral("Failed to restore database backup.");
+            return false;
+        }
+
+        QFile::remove(safetyBackup);
+    }
+
+    Q_EMIT databaseRestored();
+    return true;
 }
 
 QString DatabaseManager::inferAccountType(const QString &accountName) const

@@ -1,7 +1,7 @@
 # Maintainer: Finly Contributors <kumararaja.kt@gmail.com>
 pkgbase=finly-desktop
 pkgname=('finly-desktop' 'finly-desktop-kirigami')
-pkgver=0.1.0
+pkgver=0.4.0
 pkgrel=1
 pkgdesc="Local-first personal finance manager"
 arch=('x86_64' 'aarch64')

@@ -28,6 +28,7 @@ public:
 
     Q_INVOKABLE void saveConfig(const QVariantMap &map);
     Q_INVOKABLE void sendTestNotification();
+    bool matchesSchedule(const QDate &today) const;
 
 Q_SIGNALS:
     void configChanged();
@@ -37,7 +38,6 @@ private Q_SLOTS:
 
 private:
     void save();
-    bool matchesSchedule(const QDate &today) const;
     static int sun0DayOfWeek(const QDate &d);
     static bool matchesOrdinalWeekday(const QDate &d, const QString &ordinal, int sun0Day);
 

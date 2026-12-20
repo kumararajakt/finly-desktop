@@ -11,6 +11,8 @@ add_executable(finly_tests
     ${CMAKE_SOURCE_DIR}/src/models/CategoryModel.cpp
     ${CMAKE_SOURCE_DIR}/src/models/LoanModel.cpp
     ${CMAKE_SOURCE_DIR}/src/services/CsvService.cpp
+    ${CMAKE_SOURCE_DIR}/src/services/NotificationService.cpp
+    ${CMAKE_SOURCE_DIR}/src/services/ReminderService.cpp
 )
 
 target_include_directories(finly_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
