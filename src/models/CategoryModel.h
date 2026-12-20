@@ -51,6 +51,8 @@ Q_SIGNALS:
 
 private:
     void save();
+    bool syncFromTransactions(bool emitRowSignals);
+    static QString paletteColorForName(const QString &name);
     static QVector<CategoryItem> defaultCategories();
 
     DatabaseManager *m_db = nullptr;

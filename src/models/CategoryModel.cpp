@@ -1,12 +1,38 @@
 #include "CategoryModel.h"
 
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSet>
 #include <QUuid>
 #include <cmath>
 
 namespace Finly {
+
+QString CategoryModel::paletteColorForName(const QString &name)
+{
+    static const QStringList kPalette = {
+        QStringLiteral("#2563eb"),
+        QStringLiteral("#10b981"),
+        QStringLiteral("#f59e0b"),
+        QStringLiteral("#8b5cf6"),
+        QStringLiteral("#06b6d4"),
+        QStringLiteral("#ec4899"),
+        QStringLiteral("#ef4444"),
+        QStringLiteral("#f97316"),
+        QStringLiteral("#14b8a6"),
+        QStringLiteral("#6366f1"),
+        QStringLiteral("#0ea5e9"),
+        QStringLiteral("#84cc16"),
+    };
+    const QString norm = name.trimmed().toLower();
+    if (norm.isEmpty()) {
+        return QStringLiteral("#64748b");
+    }
+    const size_t h = qHash(norm);
+    return kPalette.at(static_cast<int>(h % static_cast<size_t>(kPalette.size())));
+}
 
 QVector<CategoryItem> CategoryModel::defaultCategories()
 {
@@ -34,6 +60,7 @@ CategoryModel::CategoryModel(DatabaseManager *db, TransactionModel *txModel, QOb
 {
     if (m_txModel) {
         connect(m_txModel, &TransactionModel::transactionsChanged, this, [this]() {
+            syncFromTransactions(true);
             if (!m_categories.isEmpty()) {
                 Q_EMIT dataChanged(index(0), index(m_categories.size() - 1));
             }
@@ -164,8 +191,94 @@ void CategoryModel::load()
         m_categories = defaultCategories();
         save();
     }
+    syncFromTransactions(false);
     endResetModel();
     Q_EMIT categoriesChanged();
+}
+
+bool CategoryModel::syncFromTransactions(bool emitRowSignals)
+{
+    if (!m_txModel) {
+        return false;
+    }
+
+    QSet<QString> existing;
+    existing.reserve(m_categories.size());
+    for (const auto &c : m_categories) {
+        existing.insert(c.name.trimmed().toLower());
+    }
+
+    struct Discovered {
+        QString displayName;
+        QString color;
+        bool hasExpense = false;
+        bool hasIncome = false;
+    };
+
+    QVector<QString> order;
+    QHash<QString, Discovered> discovered;
+
+    for (const auto &tx : m_txModel->items()) {
+        if (tx.type == QStringLiteral("transfer")) {
+            continue;
+        }
+        const QString name = tx.category.trimmed();
+        if (name.isEmpty()) {
+            continue;
+        }
+        const QString norm = name.toLower();
+        if (existing.contains(norm)) {
+            continue;
+        }
+        auto it = discovered.find(norm);
+        if (it == discovered.end()) {
+            order.append(norm);
+            Discovered d;
+            d.displayName = name;
+            if (!tx.categoryColor.isEmpty() && tx.categoryColor != QStringLiteral("#64748b")) {
+                d.color = tx.categoryColor;
+            }
+            it = discovered.insert(norm, d);
+        }
+        if (tx.amount < 0.0) {
+            it->hasExpense = true;
+        } else if (tx.amount > 0.0) {
+            it->hasIncome = true;
+        }
+    }
+
+    if (order.isEmpty()) {
+        return false;
+    }
+
+    const int startRow = m_categories.size();
+    const int endRow = startRow + order.size() - 1;
+    if (emitRowSignals) {
+        beginInsertRows(QModelIndex(), startRow, endRow);
+    }
+
+    for (const QString &norm : order) {
+        const Discovered &d = discovered.value(norm);
+        CategoryItem c;
+        c.id = QStringLiteral("cat-") + QUuid::createUuid().toString(QUuid::Id128).left(12);
+        c.name = d.displayName;
+        c.color = d.color.isEmpty() ? paletteColorForName(d.displayName) : d.color;
+        if (d.hasExpense && d.hasIncome) {
+            c.type = QStringLiteral("both");
+        } else if (d.hasIncome) {
+            c.type = QStringLiteral("income");
+        } else {
+            c.type = QStringLiteral("expense");
+        }
+        c.isDefault = false;
+        m_categories.append(c);
+    }
+
+    if (emitRowSignals) {
+        endInsertRows();
+    }
+    save();
+    return true;
 }
 
 void CategoryModel::save()
@@ -208,12 +321,21 @@ void CategoryModel::updateCategory(const QString &id, const QString &name, const
 {
     for (int i = 0; i < m_categories.size(); ++i) {
         if (m_categories[i].id == id) {
-            m_categories[i].name = name.trimmed();
+            const QString oldName = m_categories[i].name;
+            const QString oldColor = m_categories[i].color;
+            const QString newName = name.trimmed();
+            m_categories[i].name = newName;
             m_categories[i].type = type;
             m_categories[i].color = color;
             m_categories[i].description = description.trimmed();
             Q_EMIT dataChanged(index(i), index(i));
             save();
+            if (m_db && (oldName != newName || oldColor != color)) {
+                m_db->reassignCategoryTransactions(oldName, newName, color);
+                if (m_txModel) {
+                    m_txModel->refresh();
+                }
+            }
             Q_EMIT categoriesChanged();
             return;
         }
@@ -249,7 +371,7 @@ QString CategoryModel::colorForCategory(const QString &name) const
             return c.color;
         }
     }
-    return QStringLiteral("#64748b");
+    return paletteColorForName(name);
 }
 
 QStringList CategoryModel::categoryNames() const

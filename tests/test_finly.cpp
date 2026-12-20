@@ -118,6 +118,158 @@ private Q_SLOTS:
         QCOMPARE(csv.normalizeDate(QStringLiteral("11/23/2026"), QStringLiteral("MM/DD/YYYY")), QStringLiteral("2026-11-23"));
         QCOMPARE(csv.guessCategory(QStringLiteral("Starbucks Coffee"), QString()), QStringLiteral("Dining Out"));
         QCOMPARE(csv.guessCategory(QStringLiteral("Monthly Salary"), QString()), QStringLiteral("Salary"));
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString csvPath = dir.filePath(QStringLiteral("sbi.csv"));
+        QFile f(csvPath);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("date,payee,category,amount,notes\r\n"
+                "02/11/2026,SBI Card (Fuel Surcharge Waiver),Fuel,+8.62,Waiver\r\n"
+                "02/11/2026,PVK Agency,Fuel,-872.93,Fuel purchase\r\n");
+        f.close();
+
+        const QVariantMap parsed = csv.parseCsvFile(csvPath);
+        QVERIFY(parsed.value(QStringLiteral("ok")).toBool());
+        QCOMPARE(parsed.value(QStringLiteral("rows")).toList().size(), 2);
+    }
+
+    void testMultipleCsvImportsDoNotCollideOnIds()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        DatabaseManager db;
+        QVERIFY(db.initialize(dir.filePath(QStringLiteral("test.db"))));
+
+        AccountModel accounts(&db);
+        accounts.addAccount(QStringLiteral("SBI Card"), QStringLiteral("credit"), 0.0);
+        TransactionModel txs(&db, &accounts);
+
+        const QVariantList batch1 = {
+            QVariantMap{
+                {QStringLiteral("id"), QStringLiteral("imp-0")},
+                {QStringLiteral("date"), QStringLiteral("2026-10-02")},
+                {QStringLiteral("payee"), QStringLiteral("Amazon India")},
+                {QStringLiteral("category"), QStringLiteral("Shopping")},
+                {QStringLiteral("account"), QStringLiteral("SBI Card")},
+                {QStringLiteral("amount"), -500.0},
+                {QStringLiteral("type"), QStringLiteral("expense")},
+                {QStringLiteral("status"), QStringLiteral("cleared")},
+            },
+        };
+        const QVariantList batch2 = {
+            QVariantMap{
+                {QStringLiteral("id"), QStringLiteral("imp-0")},
+                {QStringLiteral("date"), QStringLiteral("2026-11-02")},
+                {QStringLiteral("payee"), QStringLiteral("PVK Agency")},
+                {QStringLiteral("category"), QStringLiteral("Fuel")},
+                {QStringLiteral("account"), QStringLiteral("SBI Card")},
+                {QStringLiteral("amount"), -872.93},
+                {QStringLiteral("type"), QStringLiteral("expense")},
+                {QStringLiteral("status"), QStringLiteral("cleared")},
+            },
+            QVariantMap{
+                {QStringLiteral("id"), QStringLiteral("imp-1")},
+                {QStringLiteral("date"), QStringLiteral("2026-11-02")},
+                {QStringLiteral("payee"), QStringLiteral("SBI Card (Fuel Surcharge Waiver)")},
+                {QStringLiteral("category"), QStringLiteral("Fuel")},
+                {QStringLiteral("account"), QStringLiteral("SBI Card")},
+                {QStringLiteral("amount"), 8.62},
+                {QStringLiteral("type"), QStringLiteral("income")},
+                {QStringLiteral("status"), QStringLiteral("cleared")},
+            },
+        };
+
+        QCOMPARE(txs.importTransactions(batch1), 1);
+        QCOMPARE(txs.importTransactions(batch2), 2);
+        QCOMPARE(txs.rowCount(), 3);
+    }
+
+    void testCategoryAutoSyncFromImportedTransactions()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        DatabaseManager db;
+        QVERIFY(db.initialize(dir.filePath(QStringLiteral("test.db"))));
+
+        AccountModel accounts(&db);
+        accounts.addAccount(QStringLiteral("SBI Card"), QStringLiteral("credit"), 0.0);
+        TransactionModel txs(&db, &accounts);
+
+        CategoryModel categories(&db, &txs);
+        categories.load();
+        const int initialCount = categories.rowCount();
+
+        const QVariantList imported = {
+            QVariantMap{
+                {QStringLiteral("date"), QStringLiteral("2026-11-02")},
+                {QStringLiteral("payee"), QStringLiteral("PVK Agency")},
+                {QStringLiteral("category"), QStringLiteral("Fuel")},
+                {QStringLiteral("account"), QStringLiteral("SBI Card")},
+                {QStringLiteral("amount"), -872.93},
+                {QStringLiteral("type"), QStringLiteral("expense")},
+                {QStringLiteral("status"), QStringLiteral("cleared")},
+            },
+            QVariantMap{
+                {QStringLiteral("date"), QStringLiteral("2026-11-02")},
+                {QStringLiteral("payee"), QStringLiteral("SBI Waiver")},
+                {QStringLiteral("category"), QStringLiteral("Fuel")},
+                {QStringLiteral("account"), QStringLiteral("SBI Card")},
+                {QStringLiteral("amount"), 8.62},
+                {QStringLiteral("type"), QStringLiteral("income")},
+                {QStringLiteral("status"), QStringLiteral("cleared")},
+            },
+            QVariantMap{
+                {QStringLiteral("date"), QStringLiteral("2026-11-07")},
+                {QStringLiteral("payee"), QStringLiteral("Airtel")},
+                {QStringLiteral("category"), QStringLiteral("Mobile Recharge")},
+                {QStringLiteral("account"), QStringLiteral("SBI Card")},
+                {QStringLiteral("amount"), -899.0},
+                {QStringLiteral("type"), QStringLiteral("expense")},
+                {QStringLiteral("status"), QStringLiteral("cleared")},
+            },
+            QVariantMap{
+                {QStringLiteral("date"), QStringLiteral("2026-11-21")},
+                {QStringLiteral("payee"), QStringLiteral("SBI Card Payment")},
+                {QStringLiteral("category"), QStringLiteral("Credit Card Payment")},
+                {QStringLiteral("account"), QStringLiteral("SBI Card")},
+                {QStringLiteral("amount"), 17112.07},
+                {QStringLiteral("type"), QStringLiteral("income")},
+                {QStringLiteral("status"), QStringLiteral("cleared")},
+            },
+            QVariantMap{
+                {QStringLiteral("date"), QStringLiteral("2026-11-22")},
+                {QStringLiteral("payee"), QStringLiteral("Internal Transfer")},
+                {QStringLiteral("category"), QStringLiteral("Transfer")},
+                {QStringLiteral("account"), QStringLiteral("SBI Card")},
+                {QStringLiteral("amount"), -100.0},
+                {QStringLiteral("type"), QStringLiteral("transfer")},
+                {QStringLiteral("status"), QStringLiteral("cleared")},
+            },
+        };
+
+        QCOMPARE(txs.importTransactions(imported), 5);
+        QCOMPARE(categories.rowCount(), initialCount + 3);
+        QVERIFY(categories.categoryNames().contains(QStringLiteral("Fuel")));
+        QVERIFY(categories.categoryNames().contains(QStringLiteral("Mobile Recharge")));
+        QVERIFY(categories.categoryNames().contains(QStringLiteral("Credit Card Payment")));
+        QVERIFY(!categories.categoryNames().contains(QStringLiteral("Transfer")));
+
+        // Verify inferred types
+        for (int i = 0; i < categories.rowCount(); ++i) {
+            const QString name = categories.index(i).data(CategoryModel::NameRole).toString();
+            const QString type = categories.index(i).data(CategoryModel::TypeRole).toString();
+            if (name == QStringLiteral("Fuel")) QCOMPARE(type, QStringLiteral("both"));
+            if (name == QStringLiteral("Mobile Recharge")) QCOMPARE(type, QStringLiteral("expense"));
+            if (name == QStringLiteral("Credit Card Payment")) QCOMPARE(type, QStringLiteral("income"));
+        }
+
+        // Verify reload from DB preserves synced categories
+        CategoryModel reloaded(&db, &txs);
+        reloaded.load();
+        QCOMPARE(reloaded.rowCount(), initialCount + 3);
     }
 };
 

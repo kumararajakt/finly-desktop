@@ -424,9 +424,7 @@ int DatabaseManager::importTransactions(const QVector<Transaction> &transactions
     int count = 0;
     for (const Transaction &txItem : transactions) {
         Transaction created = txItem;
-        if (created.id.isEmpty()) {
-            created.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-        }
+        created.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
 
         QSqlQuery q(db);
         q.prepare(QStringLiteral(
@@ -444,8 +442,12 @@ int DatabaseManager::importTransactions(const QVector<Transaction> &transactions
         q.addBindValue(created.status);
         q.addBindValue(created.notes.isEmpty() ? QVariant() : created.notes);
 
-        if (!q.exec() || !applyTransactionBalanceEffect(db, created, false)) {
+        if (!q.exec()) {
             m_lastError = q.lastError().text();
+            db.rollback();
+            return 0;
+        }
+        if (!applyTransactionBalanceEffect(db, created, false)) {
             db.rollback();
             return 0;
         }

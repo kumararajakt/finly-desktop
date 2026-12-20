@@ -72,13 +72,17 @@ Kirigami.Dialog {
         var hasDebit = -1;
         var hasCredit = -1;
         var hasTypeCol = -1;
+        var hasCategoryCol = -1;
         for (var i = 0; i < csvHeaders.length; ++i) {
             var h = csvHeaders[i].toLowerCase();
             if (h.indexOf("date") !== -1) dateColCombo.currentIndex = i;
             if (h.indexOf("payee") !== -1 || h.indexOf("desc") !== -1 || h.indexOf("merchant") !== -1 || h.indexOf("narration") !== -1) payeeColCombo.currentIndex = i;
             if (h.indexOf("note") !== -1 || h.indexOf("memo") !== -1 || h.indexOf("remark") !== -1) notesColCombo.currentIndex = i + 1;
             if (h.indexOf("account") !== -1) accountColCombo.currentIndex = i;
-            if (h.indexOf("category") !== -1) categoryColCombo.currentIndex = i;
+            if (h.indexOf("category") !== -1) {
+                categoryColCombo.currentIndex = i;
+                hasCategoryCol = i;
+            }
             if (h.indexOf("amount") !== -1 || h.indexOf("value") !== -1) {
                 singleAmountColCombo.currentIndex = i;
                 typeModeAmountColCombo.currentIndex = i;
@@ -87,6 +91,8 @@ Kirigami.Dialog {
             if (h.indexOf("credit") !== -1 || h.indexOf("deposit") !== -1 || h === "cr") hasCredit = i;
             if (h === "type" || h.indexOf("dr/cr") !== -1 || h.indexOf("cr/dr") !== -1) hasTypeCol = i;
         }
+
+        categorySource = hasCategoryCol >= 0 ? "column" : "auto";
 
         if (hasDebit >= 0 && hasCredit >= 0) {
             amountMode = "double";
@@ -571,8 +577,14 @@ Kirigami.Dialog {
                         Controls.Label { text: modelData.account; Layout.preferredWidth: 100; font.pixelSize: 11; opacity: 0.75; elide: Text.ElideRight }
                         Controls.ComboBox {
                             Layout.preferredWidth: 130
-                            model: Categories.categoryNames()
-                            currentIndex: Math.max(0, Categories.categoryNames().indexOf(modelData.category))
+                            model: {
+                                var names = Categories.categoryNames();
+                                if (modelData.category && names.indexOf(modelData.category) === -1) {
+                                    names = [modelData.category].concat(names);
+                                }
+                                return names;
+                            }
+                            currentIndex: Math.max(0, model.indexOf(modelData.category))
                             onActivated: {
                                 var copy = dialog.mappedRows.slice();
                                 for (var i = 0; i < copy.length; ++i) {
@@ -612,10 +624,28 @@ Kirigami.Dialog {
                     icon.name: "dialog-ok-apply"
                     highlighted: true
                     onClicked: {
-                        var toImport = dialog.mappedRows.filter(function(r) { return r.selected; });
+                        var toImport = dialog.mappedRows.filter(function(r) { return r.selected; }).map(function(r) {
+                            return {
+                                date: r.date,
+                                payee: r.payee,
+                                category: r.category,
+                                categoryColor: r.categoryColor,
+                                account: r.account,
+                                toAccount: r.toAccount,
+                                amount: r.amount,
+                                type: r.type,
+                                status: r.status,
+                                notes: r.notes
+                            };
+                        });
+                        if (toImport.length === 0) return;
                         var count = Transactions.importTransactions(toImport);
-                        root.showPassiveNotification(i18n("Imported %1 transactions", count));
-                        dialog.close();
+                        if (count > 0) {
+                            root.showPassiveNotification(i18n("Imported %1 transactions", count));
+                            dialog.close();
+                        } else {
+                            root.showPassiveNotification(i18n("Failed to import transactions"));
+                        }
                     }
                 }
             }
