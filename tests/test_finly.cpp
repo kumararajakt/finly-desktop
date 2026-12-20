@@ -271,6 +271,84 @@ private Q_SLOTS:
         reloaded.load();
         QCOMPARE(reloaded.rowCount(), initialCount + 3);
     }
+
+    void testDashboardDateFilter()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        DatabaseManager db;
+        QVERIFY(db.initialize(dir.filePath(QStringLiteral("test.db"))));
+
+        AccountModel accounts(&db);
+        accounts.addAccount(QStringLiteral("Checking"), QStringLiteral("checking"), 5000.0);
+        TransactionModel txs(&db, &accounts);
+
+        const QDate today = QDate::currentDate();
+        const QDate lastMonth = today.addMonths(-1);
+        const QString thisMonthDate = QDate(today.year(), today.month(), 1).toString(Qt::ISODate);
+        const QString lastMonthDate = QDate(lastMonth.year(), lastMonth.month(), 10).toString(Qt::ISODate);
+
+        txs.addTransaction({
+            {QStringLiteral("date"), thisMonthDate},
+            {QStringLiteral("payee"), QStringLiteral("Salary")},
+            {QStringLiteral("category"), QStringLiteral("Salary")},
+            {QStringLiteral("account"), QStringLiteral("Checking")},
+            {QStringLiteral("amount"), 2000.0},
+            {QStringLiteral("type"), QStringLiteral("income")},
+            {QStringLiteral("status"), QStringLiteral("cleared")},
+        });
+        txs.addTransaction({
+            {QStringLiteral("date"), thisMonthDate},
+            {QStringLiteral("payee"), QStringLiteral("Grocery")},
+            {QStringLiteral("category"), QStringLiteral("Groceries")},
+            {QStringLiteral("account"), QStringLiteral("Checking")},
+            {QStringLiteral("amount"), -400.0},
+            {QStringLiteral("type"), QStringLiteral("expense")},
+            {QStringLiteral("status"), QStringLiteral("pending")},
+        });
+        txs.addTransaction({
+            {QStringLiteral("date"), lastMonthDate},
+            {QStringLiteral("payee"), QStringLiteral("Fuel Station")},
+            {QStringLiteral("category"), QStringLiteral("Fuel")},
+            {QStringLiteral("account"), QStringLiteral("Checking")},
+            {QStringLiteral("amount"), -150.0},
+            {QStringLiteral("type"), QStringLiteral("expense")},
+            {QStringLiteral("status"), QStringLiteral("flagged")},
+        });
+
+        // Default is current month ("this_month")
+        QCOMPARE(txs.dashboardDatePreset(), QStringLiteral("this_month"));
+        QCOMPARE(txs.dashboardFilteredCount(), 2);
+        QCOMPARE(txs.dashboardInflow(), 2000.0);
+        QCOMPARE(txs.dashboardOutflow(), 400.0);
+        QCOMPARE(txs.dashboardPendingCount(), 1);
+        QCOMPARE(txs.dashboardFlaggedCount(), 0);
+        QCOMPARE(txs.dashboardCategoryBreakdown().size(), 1);
+        QCOMPARE(txs.dashboardRecentTransactions().size(), 2);
+
+        txs.setDashboardDatePreset(QStringLiteral("all"));
+        QCOMPARE(txs.dashboardFilteredCount(), 3);
+        QCOMPARE(txs.dashboardInflow(), 2000.0);
+        QCOMPARE(txs.dashboardOutflow(), 550.0);
+
+        txs.setDashboardDatePreset(QStringLiteral("last_month"));
+        QCOMPARE(txs.dashboardFilteredCount(), 1);
+        QCOMPARE(txs.dashboardInflow(), 0.0);
+        QCOMPARE(txs.dashboardOutflow(), 150.0);
+        QCOMPARE(txs.dashboardPendingCount(), 0);
+        QCOMPARE(txs.dashboardFlaggedCount(), 1);
+
+        txs.setDashboardDatePreset(QStringLiteral("custom"));
+        txs.setDashboardStartDate(lastMonthDate);
+        txs.setDashboardEndDate(lastMonthDate);
+        QCOMPARE(txs.dashboardFilteredCount(), 1);
+        QCOMPARE(txs.dashboardOutflow(), 150.0);
+
+        txs.resetDashboardDateFilter();
+        QCOMPARE(txs.dashboardDatePreset(), QStringLiteral("this_month"));
+        QCOMPARE(txs.dashboardFilteredCount(), 2);
+    }
 };
 
 QTEST_MAIN(FinlyTests)

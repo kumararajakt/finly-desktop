@@ -31,6 +31,13 @@ Kirigami.ScrollablePage {
     property bool digestCollapsed: false
     property string digestText: ""
 
+    function navigateWithDashboardDate(filterId) {
+        TransactionFilter.datePreset = Transactions.dashboardDatePreset;
+        TransactionFilter.customStartDate = Transactions.dashboardStartDate;
+        TransactionFilter.customEndDate = Transactions.dashboardEndDate;
+        page.navigateToTransactions(filterId);
+    }
+
     Connections {
         target: AiSvc
         function onDigestGenerated(summary, error) {
@@ -45,6 +52,84 @@ Kirigami.ScrollablePage {
     ColumnLayout {
         width: parent.width
         spacing: Kirigami.Units.largeSpacing
+
+        // Date Filter Bar (right-aligned)
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: Kirigami.Units.smallSpacing
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Kirigami.Units.smallSpacing
+
+                Controls.Label {
+                    text: i18n("%1 transactions", Transactions.dashboardFilteredCount)
+                    font.pixelSize: 12
+                    opacity: 0.7
+                }
+
+                Item { Layout.fillWidth: true }
+
+                Controls.ToolButton {
+                    visible: Transactions.dashboardDatePreset !== "this_month"
+                    text: i18n("Reset")
+                    icon.name: "edit-clear"
+                    onClicked: Transactions.resetDashboardDateFilter()
+                }
+
+                Kirigami.Icon {
+                    source: "view-calendar"
+                    Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                    Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                }
+
+                Controls.Label {
+                    text: i18n("Date Range:")
+                    font.bold: true
+                }
+
+                FinlyComboBox {
+                    id: dashboardDateCombo
+                    Layout.preferredWidth: 180
+                    textRole: "label"
+                    valueRole: "id"
+                    model: [
+                        { id: "this_month", label: i18n("This Month") },
+                        { id: "last_month", label: i18n("Last Month") },
+                        { id: "last_30_days", label: i18n("Last 30 Days") },
+                        { id: "this_year", label: i18n("This Year") },
+                        { id: "all", label: i18n("All Time") },
+                        { id: "custom", label: i18n("Custom Range") }
+                    ]
+                    currentIndex: Math.max(0, indexOfValue(Transactions.dashboardDatePreset))
+                    onActivated: Transactions.dashboardDatePreset = currentValue
+                }
+            }
+
+            RowLayout {
+                visible: Transactions.dashboardDatePreset === "custom"
+                Layout.fillWidth: true
+                spacing: Kirigami.Units.mediumSpacing
+
+                Item { Layout.fillWidth: true }
+
+                Controls.Label { text: i18n("From (YYYY-MM-DD):"); font.pixelSize: 11; opacity: 0.8 }
+                Controls.TextField {
+                    Layout.preferredWidth: 140
+                    placeholderText: "2026-01-01"
+                    text: Transactions.dashboardStartDate
+                    onTextChanged: Transactions.dashboardStartDate = text
+                }
+
+                Controls.Label { text: i18n("To (YYYY-MM-DD):"); font.pixelSize: 11; opacity: 0.8 }
+                Controls.TextField {
+                    Layout.preferredWidth: 140
+                    placeholderText: "2026-12-31"
+                    text: Transactions.dashboardEndDate
+                    onTextChanged: Transactions.dashboardEndDate = text
+                }
+            }
+        }
 
         // Top KPI Row
         GridLayout {
@@ -98,7 +183,7 @@ Kirigami.ScrollablePage {
                         opacity: 0.6
                     }
                     Controls.Label {
-                        text: root.formatMoney(Transactions.totalInflow)
+                        text: root.formatMoney(Transactions.dashboardInflow)
                         font.pixelSize: 22
                         font.bold: true
                         color: Kirigami.Theme.positiveTextColor
@@ -123,13 +208,13 @@ Kirigami.ScrollablePage {
                         opacity: 0.6
                     }
                     Controls.Label {
-                        text: root.formatMoney(Transactions.totalOutflow)
+                        text: root.formatMoney(Transactions.dashboardOutflow)
                         font.pixelSize: 22
                         font.bold: true
                         color: Kirigami.Theme.negativeTextColor
                     }
                     Controls.Label {
-                        text: i18n("Savings Rate: %1%", Transactions.savingsRate.toFixed(1))
+                        text: i18n("Savings Rate: %1%", Transactions.dashboardSavingsRate.toFixed(1))
                         font.pixelSize: 11
                         opacity: 0.75
                     }
@@ -150,20 +235,20 @@ Kirigami.ScrollablePage {
                     RowLayout {
                         spacing: Kirigami.Units.largeSpacing
                         Controls.ToolButton {
-                            text: i18n("%1 Pending", Transactions.pendingCount)
+                            text: i18n("%1 Pending", Transactions.dashboardPendingCount)
                             icon.name: "chronometer"
-                            onClicked: page.navigateToTransactions("pending")
+                            onClicked: page.navigateWithDashboardDate("pending")
                         }
                         Controls.ToolButton {
-                            text: i18n("%1 Flagged", Transactions.flaggedCount)
+                            text: i18n("%1 Flagged", Transactions.dashboardFlaggedCount)
                             icon.name: "flag"
-                            onClicked: page.navigateToTransactions("flagged")
+                            onClicked: page.navigateWithDashboardDate("flagged")
                         }
                     }
                     Controls.Label {
-                        text: i18n("Net Cash Flow: %1", root.formatMoney(Transactions.netCashFlow))
+                        text: i18n("Net Cash Flow: %1", root.formatMoney(Transactions.dashboardNetCashFlow))
                         font.pixelSize: 11
-                        color: Transactions.netCashFlow >= 0 ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.negativeTextColor
+                        color: Transactions.dashboardNetCashFlow >= 0 ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.negativeTextColor
                     }
                 }
             }
@@ -247,15 +332,17 @@ Kirigami.ScrollablePage {
                     }
 
                     Controls.Label {
-                        visible: Transactions.categoryBreakdown().length === 0
+                        visible: Transactions.dashboardCategoryBreakdown.length === 0
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
-                        text: i18n("No expenses recorded yet.")
+                        text: Transactions.dashboardDatePreset === "all"
+                            ? i18n("No expenses recorded yet.")
+                            : i18n("No expenses in the selected date range.")
                         opacity: 0.6
                     }
 
                     Repeater {
-                        model: Transactions.categoryBreakdown()
+                        model: Transactions.dashboardCategoryBreakdown
 
                         delegate: ColumnLayout {
                             required property var modelData
@@ -414,64 +501,59 @@ Kirigami.ScrollablePage {
                     }
                     Controls.ToolButton {
                         text: i18n("View All →")
-                        onClicked: page.navigateToTransactions("all")
+                        onClicked: page.navigateWithDashboardDate("all")
                     }
                 }
 
                 Controls.Label {
-                    visible: Transactions.count === 0
+                    visible: Transactions.dashboardRecentTransactions.length === 0
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
-                    text: i18n("No transactions yet. Click New Transaction to record your first entry.")
+                    text: Transactions.dashboardDatePreset === "all"
+                        ? i18n("No transactions yet. Click New Transaction to record your first entry.")
+                        : i18n("No transactions in the selected date range.")
                     opacity: 0.6
                 }
 
                 Repeater {
-                    model: Transactions
+                    model: Transactions.dashboardRecentTransactions
 
                     delegate: Controls.ItemDelegate {
-                        required property int index
-                        required property string date
-                        required property string payee
-                        required property string category
-                        required property string account
-                        required property double amount
-                        required property string txType
+                        required property var modelData
 
-                        visible: index < 8
                         Layout.fillWidth: true
-                        onClicked: page.navigateToTransactions("all")
+                        onClicked: page.navigateWithDashboardDate("all")
 
                         contentItem: RowLayout {
                             spacing: Kirigami.Units.mediumSpacing
                             Controls.Label {
-                                text: date
+                                text: modelData.date
                                 font.pixelSize: 11
                                 opacity: 0.65
                                 Layout.preferredWidth: 85
                             }
                             Controls.Label {
                                 Layout.fillWidth: true
-                                text: payee
+                                text: modelData.payee
                                 font.bold: true
                                 elide: Text.ElideRight
                             }
                             Controls.Label {
-                                text: category
+                                text: modelData.category
                                 font.pixelSize: 11
                                 opacity: 0.75
                             }
                             Controls.Label {
-                                text: account
+                                text: modelData.account
                                 font.pixelSize: 11
                                 opacity: 0.65
                             }
                             Controls.Label {
-                                text: (amount > 0 && txType !== "transfer" ? "+" : "") + root.formatMoney(amount)
+                                text: (modelData.amount > 0 && modelData.txType !== "transfer" ? "+" : "") + root.formatMoney(modelData.amount)
                                 font.bold: true
-                                color: txType === "transfer"
+                                color: modelData.txType === "transfer"
                                     ? Kirigami.Theme.textColor
-                                    : (amount >= 0 ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.negativeTextColor)
+                                    : (modelData.amount >= 0 ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.negativeTextColor)
                             }
                         }
                     }

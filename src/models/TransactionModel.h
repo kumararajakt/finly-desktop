@@ -23,6 +23,20 @@ class TransactionModel : public QAbstractListModel
     Q_PROPERTY(int pendingCount READ pendingCount NOTIFY transactionsChanged)
     Q_PROPERTY(int flaggedCount READ flaggedCount NOTIFY transactionsChanged)
 
+    // Dashboard date filter & reactive metrics
+    Q_PROPERTY(QString dashboardDatePreset READ dashboardDatePreset WRITE setDashboardDatePreset NOTIFY dashboardFilterChanged)
+    Q_PROPERTY(QString dashboardStartDate READ dashboardStartDate WRITE setDashboardStartDate NOTIFY dashboardFilterChanged)
+    Q_PROPERTY(QString dashboardEndDate READ dashboardEndDate WRITE setDashboardEndDate NOTIFY dashboardFilterChanged)
+    Q_PROPERTY(double dashboardInflow READ dashboardInflow NOTIFY dashboardMetricsChanged)
+    Q_PROPERTY(double dashboardOutflow READ dashboardOutflow NOTIFY dashboardMetricsChanged)
+    Q_PROPERTY(double dashboardNetCashFlow READ dashboardNetCashFlow NOTIFY dashboardMetricsChanged)
+    Q_PROPERTY(double dashboardSavingsRate READ dashboardSavingsRate NOTIFY dashboardMetricsChanged)
+    Q_PROPERTY(int dashboardPendingCount READ dashboardPendingCount NOTIFY dashboardMetricsChanged)
+    Q_PROPERTY(int dashboardFlaggedCount READ dashboardFlaggedCount NOTIFY dashboardMetricsChanged)
+    Q_PROPERTY(int dashboardFilteredCount READ dashboardFilteredCount NOTIFY dashboardMetricsChanged)
+    Q_PROPERTY(QVariantList dashboardCategoryBreakdown READ dashboardCategoryBreakdown NOTIFY dashboardMetricsChanged)
+    Q_PROPERTY(QVariantList dashboardRecentTransactions READ dashboardRecentTransactions NOTIFY dashboardMetricsChanged)
+
 public:
     enum Roles {
         IdRole = Qt::UserRole + 1,
@@ -62,15 +76,42 @@ public:
     Q_INVOKABLE QVariantList categoryBreakdown() const;
     Q_INVOKABLE double spentForCategory(const QString &category) const;
 
+    QString dashboardDatePreset() const;
+    void setDashboardDatePreset(const QString &preset);
+    QString dashboardStartDate() const;
+    void setDashboardStartDate(const QString &date);
+    QString dashboardEndDate() const;
+    void setDashboardEndDate(const QString &date);
+    Q_INVOKABLE void resetDashboardDateFilter();
+
+    double dashboardInflow() const;
+    double dashboardOutflow() const;
+    double dashboardNetCashFlow() const;
+    double dashboardSavingsRate() const;
+    int dashboardPendingCount() const;
+    int dashboardFlaggedCount() const;
+    int dashboardFilteredCount() const;
+    QVariantList dashboardCategoryBreakdown() const;
+    QVariantList dashboardRecentTransactions() const;
+
+    static bool matchesDateFilter(const QString &dateStr, const QString &preset,
+                                  const QString &customStart, const QString &customEnd);
+
 Q_SIGNALS:
     void transactionsChanged();
+    void dashboardFilterChanged();
+    void dashboardMetricsChanged();
 
 private:
     static Transaction mapToTransaction(const QVariantMap &m);
+    bool matchesDashboardDate(const QString &dateStr) const;
 
     DatabaseManager *m_db = nullptr;
     AccountModel *m_accountModel = nullptr;
     QVector<Transaction> m_transactions;
+    QString m_dashboardDatePreset = QStringLiteral("this_month");
+    QString m_dashboardStartDate;
+    QString m_dashboardEndDate;
 };
 
 class TransactionFilterProxyModel : public QSortFilterProxyModel

@@ -31,6 +31,13 @@ AppPage {
     property bool digestCollapsed: false
     property string digestText: ""
 
+    function navigateWithDashboardDate(filterId) {
+        TransactionFilter.datePreset = Transactions.dashboardDatePreset
+        TransactionFilter.customStartDate = Transactions.dashboardStartDate
+        TransactionFilter.customEndDate = Transactions.dashboardEndDate
+        page.navigateToTransactions(filterId)
+    }
+
     Connections {
         target: AiSvc
         function onDigestGenerated(summary, error) {
@@ -38,6 +45,84 @@ AppPage {
                 page.digestText = qsTr("Error generating digest: %1").arg(error)
             } else {
                 page.digestText = summary
+            }
+        }
+    }
+
+    // Date Filter Bar (right-aligned)
+    ColumnLayout {
+        Layout.fillWidth: true
+        spacing: FinlyTheme.smallSpacing
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: FinlyTheme.smallSpacing
+
+            Label {
+                text: qsTr("%1 transactions").arg(Transactions.dashboardFilteredCount)
+                font.pixelSize: 12
+                opacity: 0.7
+            }
+
+            Item { Layout.fillWidth: true }
+
+            ToolButton {
+                visible: Transactions.dashboardDatePreset !== "this_month"
+                text: qsTr("Reset")
+                icon.source: FinlyTheme.icon("edit-clear")
+                onClicked: Transactions.resetDashboardDateFilter()
+            }
+
+            AppIcon {
+                iconName: "view-calendar"
+                width: FinlyTheme.iconSizes.small
+                height: FinlyTheme.iconSizes.small
+            }
+
+            Label {
+                text: qsTr("Date Range:")
+                font.bold: true
+            }
+
+            AppComboBox {
+                id: dashboardDateCombo
+                Layout.preferredWidth: 180
+                textRole: "label"
+                valueRole: "id"
+                model: [
+                    { id: "this_month", label: qsTr("This Month") },
+                    { id: "last_month", label: qsTr("Last Month") },
+                    { id: "last_30_days", label: qsTr("Last 30 Days") },
+                    { id: "this_year", label: qsTr("This Year") },
+                    { id: "all", label: qsTr("All Time") },
+                    { id: "custom", label: qsTr("Custom Range") }
+                ]
+                currentIndex: Math.max(0, indexOfValue(Transactions.dashboardDatePreset))
+                onActivated: Transactions.dashboardDatePreset = currentValue
+            }
+        }
+
+        RowLayout {
+            visible: Transactions.dashboardDatePreset === "custom"
+            Layout.fillWidth: true
+            spacing: FinlyTheme.mediumSpacing
+
+            Item { Layout.fillWidth: true }
+
+            Label { text: qsTr("From (YYYY-MM-DD):"); font.pixelSize: 11; opacity: 0.8 }
+            TextField {
+                Layout.preferredWidth: 140
+                placeholderText: "2026-01-01"
+                text: Transactions.dashboardStartDate
+                onTextChanged: Transactions.dashboardStartDate = text
+            }
+
+            Label { text: qsTr("To (YYYY-MM-DD):"); font.pixelSize: 11; opacity: 0.8 }
+            TextField {
+                Layout.preferredWidth: 140
+                placeholderText: "2026-12-31"
+                text: Transactions.dashboardEndDate
+                onTextChanged: Transactions.dashboardEndDate = text
             }
         }
     }
@@ -94,7 +179,7 @@ AppPage {
                     opacity: 0.6
                 }
                 Label {
-                    text: root.formatMoney(Transactions.totalInflow)
+                    text: root.formatMoney(Transactions.dashboardInflow)
                     font.pixelSize: 22
                     font.bold: true
                     color: FinlyTheme.positiveTextColor
@@ -119,13 +204,13 @@ AppPage {
                     opacity: 0.6
                 }
                 Label {
-                    text: root.formatMoney(Transactions.totalOutflow)
+                    text: root.formatMoney(Transactions.dashboardOutflow)
                     font.pixelSize: 22
                     font.bold: true
                     color: FinlyTheme.negativeTextColor
                 }
                 Label {
-                    text: qsTr("Savings Rate: %1%").arg(Transactions.savingsRate.toFixed(1))
+                    text: qsTr("Savings Rate: %1%").arg(Transactions.dashboardSavingsRate.toFixed(1))
                     font.pixelSize: 11
                     opacity: 0.75
                 }
@@ -146,20 +231,20 @@ AppPage {
                 RowLayout {
                     spacing: FinlyTheme.largeSpacing
                     ToolButton {
-                        text: qsTr("%1 Pending").arg(Transactions.pendingCount)
+                        text: qsTr("%1 Pending").arg(Transactions.dashboardPendingCount)
                         icon.source: FinlyTheme.icon("chronometer")
-                        onClicked: page.navigateToTransactions("pending")
+                        onClicked: page.navigateWithDashboardDate("pending")
                     }
                     ToolButton {
-                        text: qsTr("%1 Flagged").arg(Transactions.flaggedCount)
+                        text: qsTr("%1 Flagged").arg(Transactions.dashboardFlaggedCount)
                         icon.source: FinlyTheme.icon("flag")
-                        onClicked: page.navigateToTransactions("flagged")
+                        onClicked: page.navigateWithDashboardDate("flagged")
                     }
                 }
                 Label {
-                    text: qsTr("Net Cash Flow: %1").arg(root.formatMoney(Transactions.netCashFlow))
+                    text: qsTr("Net Cash Flow: %1").arg(root.formatMoney(Transactions.dashboardNetCashFlow))
                     font.pixelSize: 11
-                    color: Transactions.netCashFlow >= 0 ? FinlyTheme.positiveTextColor : FinlyTheme.negativeTextColor
+                    color: Transactions.dashboardNetCashFlow >= 0 ? FinlyTheme.positiveTextColor : FinlyTheme.negativeTextColor
                 }
             }
         }
@@ -243,15 +328,17 @@ AppPage {
                 }
 
                 Label {
-                    visible: Transactions.categoryBreakdown().length === 0
+                    visible: Transactions.dashboardCategoryBreakdown.length === 0
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
-                    text: qsTr("No expenses recorded yet.")
+                    text: Transactions.dashboardDatePreset === "all"
+                        ? qsTr("No expenses recorded yet.")
+                        : qsTr("No expenses in the selected date range.")
                     opacity: 0.6
                 }
 
                 Repeater {
-                    model: Transactions.categoryBreakdown()
+                    model: Transactions.dashboardCategoryBreakdown
 
                     delegate: ColumnLayout {
                         required property var modelData
@@ -408,64 +495,59 @@ AppPage {
                 }
                 ToolButton {
                     text: qsTr("View All →")
-                    onClicked: page.navigateToTransactions("all")
+                    onClicked: page.navigateWithDashboardDate("all")
                 }
             }
 
             Label {
-                visible: Transactions.count === 0
+                visible: Transactions.dashboardRecentTransactions.length === 0
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTr("No transactions yet. Click New Transaction to record your first entry.")
+                text: Transactions.dashboardDatePreset === "all"
+                    ? qsTr("No transactions yet. Click New Transaction to record your first entry.")
+                    : qsTr("No transactions in the selected date range.")
                 opacity: 0.6
             }
 
             Repeater {
-                model: Transactions
+                model: Transactions.dashboardRecentTransactions
 
                 delegate: ItemDelegate {
-                    required property int index
-                    required property string date
-                    required property string payee
-                    required property string category
-                    required property string account
-                    required property double amount
-                    required property string txType
+                    required property var modelData
 
-                    visible: index < 8
                     Layout.fillWidth: true
-                    onClicked: page.navigateToTransactions("all")
+                    onClicked: page.navigateWithDashboardDate("all")
 
                     contentItem: RowLayout {
                         spacing: FinlyTheme.mediumSpacing
                         Label {
-                            text: date
+                            text: modelData.date
                             font.pixelSize: 11
                             opacity: 0.65
                             Layout.preferredWidth: 85
                         }
                         Label {
                             Layout.fillWidth: true
-                            text: payee
+                            text: modelData.payee
                             font.bold: true
                             elide: Text.ElideRight
                         }
                         Label {
-                            text: category
+                            text: modelData.category
                             font.pixelSize: 11
                             opacity: 0.75
                         }
                         Label {
-                            text: account
+                            text: modelData.account
                             font.pixelSize: 11
                             opacity: 0.65
                         }
                         Label {
-                            text: (amount > 0 && txType !== "transfer" ? "+" : "") + root.formatMoney(amount)
+                            text: (modelData.amount > 0 && modelData.txType !== "transfer" ? "+" : "") + root.formatMoney(modelData.amount)
                             font.bold: true
-                            color: txType === "transfer"
+                            color: modelData.txType === "transfer"
                                 ? FinlyTheme.textColor
-                                : (amount >= 0 ? FinlyTheme.positiveTextColor : FinlyTheme.negativeTextColor)
+                                : (modelData.amount >= 0 ? FinlyTheme.positiveTextColor : FinlyTheme.negativeTextColor)
                         }
                     }
                 }

@@ -145,6 +145,7 @@ void TransactionModel::refresh()
     m_transactions = m_db->getTransactions();
     endResetModel();
     Q_EMIT transactionsChanged();
+    Q_EMIT dashboardMetricsChanged();
 }
 
 Transaction TransactionModel::mapToTransaction(const QVariantMap &m)
@@ -294,6 +295,235 @@ double TransactionModel::spentForCategory(const QString &category) const
         }
     }
     return sum;
+}
+
+bool TransactionModel::matchesDateFilter(const QString &dateStr, const QString &preset,
+                                         const QString &customStart, const QString &customEnd)
+{
+    if (preset.isEmpty() || preset == QStringLiteral("all")) {
+        return true;
+    }
+    if (preset == QStringLiteral("custom")) {
+        const QString s = customStart.trimmed();
+        const QString e = customEnd.trimmed();
+        if (!s.isEmpty() && dateStr < s) {
+            return false;
+        }
+        if (!e.isEmpty() && dateStr > e) {
+            return false;
+        }
+        return true;
+    }
+
+    const QDate txDate = QDate::fromString(dateStr, Qt::ISODate);
+    if (!txDate.isValid()) {
+        return false;
+    }
+    const QDate today = QDate::currentDate();
+    if (preset == QStringLiteral("this_month")) {
+        return txDate.year() == today.year() && txDate.month() == today.month();
+    }
+    if (preset == QStringLiteral("last_month")) {
+        const QDate lastMonth = today.addMonths(-1);
+        return txDate.year() == lastMonth.year() && txDate.month() == lastMonth.month();
+    }
+    if (preset == QStringLiteral("last_30_days")) {
+        return txDate >= today.addDays(-30) && txDate <= today;
+    }
+    if (preset == QStringLiteral("this_year")) {
+        return txDate.year() == today.year();
+    }
+    return true;
+}
+
+bool TransactionModel::matchesDashboardDate(const QString &dateStr) const
+{
+    return matchesDateFilter(dateStr, m_dashboardDatePreset, m_dashboardStartDate, m_dashboardEndDate);
+}
+
+QString TransactionModel::dashboardDatePreset() const { return m_dashboardDatePreset; }
+
+void TransactionModel::setDashboardDatePreset(const QString &preset)
+{
+    const QString norm = preset.isEmpty() ? QStringLiteral("all") : preset;
+    if (m_dashboardDatePreset == norm) {
+        return;
+    }
+    m_dashboardDatePreset = norm;
+    Q_EMIT dashboardFilterChanged();
+    Q_EMIT dashboardMetricsChanged();
+}
+
+QString TransactionModel::dashboardStartDate() const { return m_dashboardStartDate; }
+
+void TransactionModel::setDashboardStartDate(const QString &date)
+{
+    if (m_dashboardStartDate == date) {
+        return;
+    }
+    m_dashboardStartDate = date;
+    Q_EMIT dashboardFilterChanged();
+    Q_EMIT dashboardMetricsChanged();
+}
+
+QString TransactionModel::dashboardEndDate() const { return m_dashboardEndDate; }
+
+void TransactionModel::setDashboardEndDate(const QString &date)
+{
+    if (m_dashboardEndDate == date) {
+        return;
+    }
+    m_dashboardEndDate = date;
+    Q_EMIT dashboardFilterChanged();
+    Q_EMIT dashboardMetricsChanged();
+}
+
+void TransactionModel::resetDashboardDateFilter()
+{
+    if (m_dashboardDatePreset == QStringLiteral("this_month") && m_dashboardStartDate.isEmpty() && m_dashboardEndDate.isEmpty()) {
+        return;
+    }
+    m_dashboardDatePreset = QStringLiteral("this_month");
+    m_dashboardStartDate.clear();
+    m_dashboardEndDate.clear();
+    Q_EMIT dashboardFilterChanged();
+    Q_EMIT dashboardMetricsChanged();
+}
+
+double TransactionModel::dashboardInflow() const
+{
+    double sum = 0.0;
+    for (const auto &t : m_transactions) {
+        if (t.amount > 0.0 && t.type != QStringLiteral("transfer") && matchesDashboardDate(t.date)) {
+            sum += t.amount;
+        }
+    }
+    return sum;
+}
+
+double TransactionModel::dashboardOutflow() const
+{
+    double sum = 0.0;
+    for (const auto &t : m_transactions) {
+        if (t.amount < 0.0 && t.type != QStringLiteral("transfer") && matchesDashboardDate(t.date)) {
+            sum += std::abs(t.amount);
+        }
+    }
+    return sum;
+}
+
+double TransactionModel::dashboardNetCashFlow() const
+{
+    return dashboardInflow() - dashboardOutflow();
+}
+
+double TransactionModel::dashboardSavingsRate() const
+{
+    const double inflow = dashboardInflow();
+    if (inflow <= 0.0) {
+        return 0.0;
+    }
+    return std::max(0.0, (dashboardNetCashFlow() / inflow) * 100.0);
+}
+
+int TransactionModel::dashboardPendingCount() const
+{
+    int count = 0;
+    for (const auto &t : m_transactions) {
+        if (t.status == QStringLiteral("pending") && matchesDashboardDate(t.date)) {
+            ++count;
+        }
+    }
+    return count;
+}
+
+int TransactionModel::dashboardFlaggedCount() const
+{
+    int count = 0;
+    for (const auto &t : m_transactions) {
+        if (t.status == QStringLiteral("flagged") && matchesDashboardDate(t.date)) {
+            ++count;
+        }
+    }
+    return count;
+}
+
+int TransactionModel::dashboardFilteredCount() const
+{
+    int count = 0;
+    for (const auto &t : m_transactions) {
+        if (matchesDashboardDate(t.date)) {
+            ++count;
+        }
+    }
+    return count;
+}
+
+QVariantList TransactionModel::dashboardCategoryBreakdown() const
+{
+    const double totalExp = dashboardOutflow();
+    if (totalExp <= 0.0) {
+        return {};
+    }
+
+    struct CatAgg {
+        double total = 0.0;
+        QString color = QStringLiteral("#64748b");
+    };
+    QMap<QString, CatAgg> map;
+
+    for (const auto &t : m_transactions) {
+        if (t.amount < 0.0 && t.type != QStringLiteral("transfer") && matchesDashboardDate(t.date)) {
+            auto &entry = map[t.category];
+            entry.total += std::abs(t.amount);
+            if (!t.categoryColor.isEmpty()) {
+                entry.color = t.categoryColor;
+            }
+        }
+    }
+
+    QVector<QPair<QString, CatAgg>> sorted;
+    for (auto it = map.cbegin(); it != map.cend(); ++it) {
+        sorted.append({it.key(), it.value()});
+    }
+    std::sort(sorted.begin(), sorted.end(), [](const auto &a, const auto &b) {
+        return a.second.total > b.second.total;
+    });
+
+    QVariantList result;
+    for (const auto &pair : sorted) {
+        result.append(QVariantMap{
+            {QStringLiteral("name"), pair.first},
+            {QStringLiteral("amount"), pair.second.total},
+            {QStringLiteral("percentage"), qRound((pair.second.total / totalExp) * 100.0)},
+            {QStringLiteral("color"), pair.second.color},
+        });
+    }
+    return result;
+}
+
+QVariantList TransactionModel::dashboardRecentTransactions() const
+{
+    QVariantList result;
+    constexpr int kMaxRecent = 8;
+    for (const auto &t : m_transactions) {
+        if (!matchesDashboardDate(t.date)) {
+            continue;
+        }
+        result.append(QVariantMap{
+            {QStringLiteral("id"), t.id},
+            {QStringLiteral("date"), t.date},
+            {QStringLiteral("payee"), t.payee},
+            {QStringLiteral("category"), t.category},
+            {QStringLiteral("account"), t.account},
+            {QStringLiteral("amount"), t.amount},
+            {QStringLiteral("txType"), t.type},
+        });
+        if (result.size() >= kMaxRecent) {
+            break;
+        }
+    }
+    return result;
 }
 
 // --- TransactionFilterProxyModel ---
@@ -460,24 +690,8 @@ bool TransactionFilterProxyModel::filterAcceptsRow(int sourceRow, const QModelIn
         if (ok && absAmt > maxVal) return false;
     }
 
-    if (m_datePreset != QStringLiteral("all")) {
-        const QDate txDate = QDate::fromString(dateStr, Qt::ISODate);
-        const QDate today = QDate::currentDate();
-        if (txDate.isValid()) {
-            if (m_datePreset == QStringLiteral("this_month")) {
-                if (txDate.year() != today.year() || txDate.month() != today.month()) return false;
-            } else if (m_datePreset == QStringLiteral("last_month")) {
-                const QDate lastMonth = today.addMonths(-1);
-                if (txDate.year() != lastMonth.year() || txDate.month() != lastMonth.month()) return false;
-            } else if (m_datePreset == QStringLiteral("last_30_days")) {
-                if (txDate < today.addDays(-30)) return false;
-            } else if (m_datePreset == QStringLiteral("this_year")) {
-                if (txDate.year() != today.year()) return false;
-            } else if (m_datePreset == QStringLiteral("custom")) {
-                if (!m_customStartDate.isEmpty() && dateStr < m_customStartDate) return false;
-                if (!m_customEndDate.isEmpty() && dateStr > m_customEndDate) return false;
-            }
-        }
+    if (!TransactionModel::matchesDateFilter(dateStr, m_datePreset, m_customStartDate, m_customEndDate)) {
+        return false;
     }
 
     // Search query
