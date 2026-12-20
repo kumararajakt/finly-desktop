@@ -53,6 +53,10 @@ public:
     Q_INVOKABLE void updateBudget(const QString &id, const QString &category, double limit, const QString &color, const QString &period = QStringLiteral("monthly"));
     Q_INVOKABLE void deleteBudget(const QString &id);
 
+public Q_SLOTS:
+    void onCategoryRenamed(const QString &oldName, const QString &newName, const QString &newColor);
+    void onCategoryDeleted(const QString &oldName, const QString &reassignedTo);
+
 Q_SIGNALS:
     void budgetsChanged();
 

@@ -285,6 +285,20 @@ ApplicationWindow {
         }
     }
 
+    Connections {
+        target: Categories
+        function onCategoryRenamed(oldName, newName, newColor) {
+            if (root.activeFilter === "category:" + oldName) {
+                root.activeFilter = "category:" + newName
+            }
+        }
+        function onCategoryDeleted(oldName, reassignedTo) {
+            if (root.activeFilter === "category:" + oldName) {
+                root.activeFilter = reassignedTo.length > 0 ? ("category:" + reassignedTo) : "all"
+            }
+        }
+    }
+
     // --- Dialogs ---
     OnboardingDialog { id: onboardingDialog }
     AccountDialog {
@@ -292,6 +306,9 @@ ApplicationWindow {
         onAccountRenamed: (oldName, newName) => {
             if (root.activeFilter === "account:" + oldName) {
                 root.activeFilter = "account:" + newName
+                TransactionFilter.activeFilter = "account:" + newName
+            }
+            if (TransactionFilter.filterAccount === oldName) {
                 TransactionFilter.filterAccount = newName
             }
         }

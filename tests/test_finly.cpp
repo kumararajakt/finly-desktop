@@ -365,6 +365,88 @@ private Q_SLOTS:
         QCOMPARE(proxy.activeFiltersCount(), 0);
         QCOMPARE(proxy.rowCount(), 2);
     }
+
+    void testCategoryRenameAndDeleteIntegrity()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        DatabaseManager db;
+        QVERIFY(db.initialize(dir.filePath(QStringLiteral("test.db"))));
+
+        AccountModel accounts(&db);
+        accounts.addAccount(QStringLiteral("Checking"), QStringLiteral("checking"), 2000.0);
+        TransactionModel txs(&db, &accounts);
+        TransactionFilterProxyModel proxy;
+        proxy.setSourceModel(&txs);
+        proxy.setDatePreset(QStringLiteral("all"));
+
+        BudgetModel budgets(&db, &txs);
+        CategoryModel categories(&db, &txs);
+        categories.load();
+
+        QObject::connect(&categories, &CategoryModel::categoryRenamed,
+                         &budgets, &BudgetModel::onCategoryRenamed);
+        QObject::connect(&categories, &CategoryModel::categoryDeleted,
+                         &budgets, &BudgetModel::onCategoryDeleted);
+        QObject::connect(&categories, &CategoryModel::categoryRenamed,
+                         &proxy, &TransactionFilterProxyModel::onCategoryRenamed);
+        QObject::connect(&categories, &CategoryModel::categoryDeleted,
+                         &proxy, &TransactionFilterProxyModel::onCategoryDeleted);
+
+        // Duplicate name rejected (case-insensitive)
+        QVERIFY(categories.addCategory(QStringLiteral("Coffee"), QStringLiteral("expense"), QStringLiteral("#f59e0b"), {}));
+        QVERIFY(!categories.addCategory(QStringLiteral("coffee"), QStringLiteral("expense"), QStringLiteral("#f59e0b"), {}));
+
+        QString coffeeId;
+        for (int i = 0; i < categories.rowCount(); ++i) {
+            if (categories.index(i).data(CategoryModel::NameRole).toString() == QStringLiteral("Coffee")) {
+                coffeeId = categories.index(i).data(CategoryModel::IdRole).toString();
+                break;
+            }
+        }
+        QVERIFY(!coffeeId.isEmpty());
+
+        txs.addTransaction({
+            {QStringLiteral("date"), QStringLiteral("2026-11-15")},
+            {QStringLiteral("payee"), QStringLiteral("Cafe")},
+            {QStringLiteral("category"), QStringLiteral("Coffee")},
+            {QStringLiteral("account"), QStringLiteral("Checking")},
+            {QStringLiteral("amount"), -50.0},
+            {QStringLiteral("type"), QStringLiteral("expense")},
+            {QStringLiteral("status"), QStringLiteral("cleared")},
+        });
+        budgets.addBudget(QStringLiteral("Coffee"), 200.0, QStringLiteral("#f59e0b"));
+        proxy.setFilterCategory(QStringLiteral("Coffee"));
+        proxy.setActiveFilter(QStringLiteral("category:Coffee"));
+        QCOMPARE(proxy.rowCount(), 1);
+
+        // Renaming to existing category name rejected
+        QVERIFY(!categories.updateCategory(coffeeId, QStringLiteral("Groceries"), QStringLiteral("expense"), QStringLiteral("#10b981"), {}));
+
+        // Renaming to a new name updates transactions, budgets, and active proxy filters
+        QVERIFY(categories.updateCategory(coffeeId, QStringLiteral("Cafes"), QStringLiteral("expense"), QStringLiteral("#ec4899"), {}));
+        QCOMPARE(txs.index(0).data(TransactionModel::CategoryRole).toString(), QStringLiteral("Cafes"));
+        QCOMPARE(txs.index(0).data(TransactionModel::CategoryColorRole).toString(), QStringLiteral("#ec4899"));
+        QCOMPARE(budgets.index(0).data(BudgetModel::CategoryRole).toString(), QStringLiteral("Cafes"));
+        QCOMPARE(budgets.index(0).data(BudgetModel::SpentRole).toDouble(), 50.0);
+        QCOMPARE(proxy.filterCategory(), QStringLiteral("Cafes"));
+        QCOMPARE(proxy.activeFilter(), QStringLiteral("category:Cafes"));
+        QCOMPARE(proxy.rowCount(), 1);
+
+        // Deleting a category with transactions without reassignment is rejected
+        QVERIFY(!categories.deleteCategory(coffeeId, QString()));
+
+        // Deleting with reassignment moves transactions, updates budget & filters
+        QVERIFY(categories.deleteCategory(coffeeId, QStringLiteral("Dining Out")));
+        QCOMPARE(txs.index(0).data(TransactionModel::CategoryRole).toString(), QStringLiteral("Dining Out"));
+        QCOMPARE(budgets.rowCount(), 1);
+        QCOMPARE(budgets.index(0).data(BudgetModel::CategoryRole).toString(), QStringLiteral("Dining Out"));
+        QCOMPARE(budgets.index(0).data(BudgetModel::SpentRole).toDouble(), 50.0);
+        QCOMPARE(proxy.filterCategory(), QStringLiteral("Dining Out"));
+        QCOMPARE(proxy.activeFilter(), QStringLiteral("category:Dining Out"));
+        QCOMPARE(proxy.rowCount(), 1);
+    }
 };
 
 QTEST_MAIN(FinlyTests)

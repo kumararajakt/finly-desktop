@@ -245,4 +245,69 @@ void BudgetModel::deleteBudget(const QString &id)
     }
 }
 
+void BudgetModel::onCategoryRenamed(const QString &oldName, const QString &newName, const QString &newColor)
+{
+    const QString normOld = oldName.trimmed().toLower();
+    const QString trimmedNew = newName.trimmed();
+    if (normOld.isEmpty() || trimmedNew.isEmpty()) {
+        return;
+    }
+
+    bool changed = false;
+    for (int i = 0; i < m_budgets.size(); ++i) {
+        if (m_budgets[i].category.trimmed().toLower() == normOld) {
+            m_budgets[i].category = trimmedNew;
+            if (!newColor.isEmpty()) {
+                m_budgets[i].color = newColor;
+            }
+            Q_EMIT dataChanged(index(i), index(i));
+            changed = true;
+        }
+    }
+    if (changed) {
+        save();
+        Q_EMIT budgetsChanged();
+    }
+}
+
+void BudgetModel::onCategoryDeleted(const QString &oldName, const QString &reassignedTo)
+{
+    const QString normOld = oldName.trimmed().toLower();
+    const QString trimmedTarget = reassignedTo.trimmed();
+    const QString normTarget = trimmedTarget.toLower();
+    if (normOld.isEmpty()) {
+        return;
+    }
+
+    bool targetHasBudget = false;
+    if (!normTarget.isEmpty()) {
+        for (const auto &b : m_budgets) {
+            if (b.category.trimmed().toLower() == normTarget) {
+                targetHasBudget = true;
+                break;
+            }
+        }
+    }
+
+    bool changed = false;
+    for (int i = m_budgets.size() - 1; i >= 0; --i) {
+        if (m_budgets[i].category.trimmed().toLower() == normOld) {
+            if (!trimmedTarget.isEmpty() && !targetHasBudget) {
+                m_budgets[i].category = trimmedTarget;
+                targetHasBudget = true;
+                Q_EMIT dataChanged(index(i), index(i));
+            } else {
+                beginRemoveRows(QModelIndex(), i, i);
+                m_budgets.removeAt(i);
+                endRemoveRows();
+            }
+            changed = true;
+        }
+    }
+    if (changed) {
+        save();
+        Q_EMIT budgetsChanged();
+    }
+}
+
 } // namespace Finly

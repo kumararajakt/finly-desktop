@@ -40,14 +40,17 @@ public:
     int incomeCategoriesCount() const;
 
     Q_INVOKABLE void load();
-    Q_INVOKABLE void addCategory(const QString &name, const QString &type, const QString &color, const QString &description);
-    Q_INVOKABLE void updateCategory(const QString &id, const QString &name, const QString &type, const QString &color, const QString &description);
-    Q_INVOKABLE void deleteCategory(const QString &id, const QString &reassignToName = QString());
+    Q_INVOKABLE bool categoryExists(const QString &name, const QString &excludeId = QString()) const;
+    Q_INVOKABLE bool addCategory(const QString &name, const QString &type, const QString &color, const QString &description);
+    Q_INVOKABLE bool updateCategory(const QString &id, const QString &name, const QString &type, const QString &color, const QString &description);
+    Q_INVOKABLE bool deleteCategory(const QString &id, const QString &reassignToName = QString());
     Q_INVOKABLE QString colorForCategory(const QString &name) const;
     Q_INVOKABLE QStringList categoryNames() const;
 
 Q_SIGNALS:
     void categoriesChanged();
+    void categoryRenamed(const QString &oldName, const QString &newName, const QString &newColor);
+    void categoryDeleted(const QString &oldName, const QString &reassignedTo);
 
 private:
     void save();

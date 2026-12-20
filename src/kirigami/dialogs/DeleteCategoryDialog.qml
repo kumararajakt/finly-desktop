@@ -7,8 +7,10 @@ Kirigami.Dialog {
     id: dialog
 
     property var targetCategory: null
+    property var replacementOptions: []
 
     readonly property int affectedCount: targetCategory ? (targetCategory.txCount || 0) : 0
+    readonly property bool blockedByLastCategory: affectedCount > 0 && replacementOptions.length === 0
 
     title: i18n("Delete Category")
     standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
@@ -20,14 +22,19 @@ Kirigami.Dialog {
             var others = Categories.categoryNames().filter(function(n) {
                 return n !== targetCategory.name;
             });
+            replacementOptions = others;
             reassignCombo.model = others;
             var defIdx = others.indexOf("Other");
             reassignCombo.currentIndex = defIdx >= 0 ? defIdx : 0;
+        } else {
+            replacementOptions = [];
         }
+        var okBtn = standardButton(Kirigami.Dialog.Ok);
+        if (okBtn) okBtn.enabled = !blockedByLastCategory;
     }
 
     onAccepted: {
-        if (!targetCategory) return;
+        if (!targetCategory || blockedByLastCategory) return;
         if (affectedCount > 0) {
             Categories.deleteCategory(targetCategory.id, reassignCombo.currentText);
         } else {
@@ -39,7 +46,16 @@ Kirigami.Dialog {
         spacing: Kirigami.Units.mediumSpacing
 
         Kirigami.InlineMessage {
-            visible: dialog.affectedCount > 0
+            visible: dialog.blockedByLastCategory
+            Layout.fillWidth: true
+            type: Kirigami.MessageType.Error
+            text: i18n("Cannot delete \"%1\" because it is the only remaining category and has %2 transaction(s) assigned. Create another category first.",
+                       dialog.targetCategory ? dialog.targetCategory.name : "",
+                       dialog.affectedCount)
+        }
+
+        Kirigami.InlineMessage {
+            visible: dialog.affectedCount > 0 && !dialog.blockedByLastCategory
             Layout.fillWidth: true
             type: Kirigami.MessageType.Warning
             text: i18n("%1 transaction(s) are currently assigned to \"%2\". Select a category to move them to before deleting.",
@@ -56,7 +72,7 @@ Kirigami.Dialog {
         }
 
         Kirigami.FormLayout {
-            visible: dialog.affectedCount > 0
+            visible: dialog.affectedCount > 0 && !dialog.blockedByLastCategory
             Layout.fillWidth: true
 
             FinlyComboBox {

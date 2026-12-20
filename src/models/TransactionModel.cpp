@@ -650,6 +650,57 @@ void TransactionFilterProxyModel::sortByField(const QString &field, bool ascendi
     sort(0, ascending ? Qt::AscendingOrder : Qt::DescendingOrder);
 }
 
+void TransactionFilterProxyModel::onCategoryRenamed(const QString &oldName, const QString &newName, const QString &newColor)
+{
+    Q_UNUSED(newColor)
+    const QString trimmedNew = newName.trimmed();
+    if (oldName.trimmed().isEmpty() || trimmedNew.isEmpty()) {
+        return;
+    }
+
+    bool changed = false;
+    applyFilterChange([&]() {
+        if (m_filterCategory.compare(oldName, Qt::CaseInsensitive) == 0) {
+            m_filterCategory = trimmedNew;
+            changed = true;
+        }
+        if (m_activeFilter.startsWith(QStringLiteral("category:"))
+            && m_activeFilter.mid(9).compare(oldName, Qt::CaseInsensitive) == 0) {
+            m_activeFilter = QStringLiteral("category:") + trimmedNew;
+            changed = true;
+        }
+    });
+    if (changed) {
+        Q_EMIT filterChanged();
+    }
+}
+
+void TransactionFilterProxyModel::onCategoryDeleted(const QString &oldName, const QString &reassignedTo)
+{
+    if (oldName.trimmed().isEmpty()) {
+        return;
+    }
+    const QString trimmedTarget = reassignedTo.trimmed();
+
+    bool changed = false;
+    applyFilterChange([&]() {
+        if (m_filterCategory.compare(oldName, Qt::CaseInsensitive) == 0) {
+            m_filterCategory = trimmedTarget;
+            changed = true;
+        }
+        if (m_activeFilter.startsWith(QStringLiteral("category:"))
+            && m_activeFilter.mid(9).compare(oldName, Qt::CaseInsensitive) == 0) {
+            m_activeFilter = trimmedTarget.isEmpty()
+                ? QStringLiteral("all")
+                : (QStringLiteral("category:") + trimmedTarget);
+            changed = true;
+        }
+    });
+    if (changed) {
+        Q_EMIT filterChanged();
+    }
+}
+
 bool TransactionFilterProxyModel::filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const
 {
     Q_UNUSED(sourceParent)

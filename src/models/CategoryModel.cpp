@@ -301,12 +301,33 @@ void CategoryModel::save()
     m_db->setSetting(QStringLiteral("user_categories"), QString::fromUtf8(QJsonDocument(arr).toJson(QJsonDocument::Compact)));
 }
 
-void CategoryModel::addCategory(const QString &name, const QString &type, const QString &color, const QString &description)
+bool CategoryModel::categoryExists(const QString &name, const QString &excludeId) const
 {
+    const QString norm = name.trimmed().toLower();
+    if (norm.isEmpty()) {
+        return false;
+    }
+    for (const auto &c : m_categories) {
+        if (!excludeId.isEmpty() && c.id == excludeId) {
+            continue;
+        }
+        if (c.name.trimmed().toLower() == norm) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool CategoryModel::addCategory(const QString &name, const QString &type, const QString &color, const QString &description)
+{
+    const QString trimmed = name.trimmed();
+    if (trimmed.isEmpty() || categoryExists(trimmed)) {
+        return false;
+    }
     beginInsertRows(QModelIndex(), m_categories.size(), m_categories.size());
     CategoryItem c;
     c.id = QStringLiteral("cat-") + QUuid::createUuid().toString(QUuid::Id128).left(12);
-    c.name = name.trimmed();
+    c.name = trimmed;
     c.type = type;
     c.color = color.isEmpty() ? QStringLiteral("#5842e3") : color;
     c.description = description.trimmed();
@@ -315,15 +336,19 @@ void CategoryModel::addCategory(const QString &name, const QString &type, const 
     endInsertRows();
     save();
     Q_EMIT categoriesChanged();
+    return true;
 }
 
-void CategoryModel::updateCategory(const QString &id, const QString &name, const QString &type, const QString &color, const QString &description)
+bool CategoryModel::updateCategory(const QString &id, const QString &name, const QString &type, const QString &color, const QString &description)
 {
+    const QString newName = name.trimmed();
+    if (newName.isEmpty() || categoryExists(newName, id)) {
+        return false;
+    }
     for (int i = 0; i < m_categories.size(); ++i) {
         if (m_categories[i].id == id) {
             const QString oldName = m_categories[i].name;
             const QString oldColor = m_categories[i].color;
-            const QString newName = name.trimmed();
             m_categories[i].name = newName;
             m_categories[i].type = type;
             m_categories[i].color = color;
@@ -336,19 +361,41 @@ void CategoryModel::updateCategory(const QString &id, const QString &name, const
                     m_txModel->refresh();
                 }
             }
+            if (oldName != newName || oldColor != color) {
+                Q_EMIT categoryRenamed(oldName, newName, color);
+            }
             Q_EMIT categoriesChanged();
-            return;
+            return true;
         }
     }
+    return false;
 }
 
-void CategoryModel::deleteCategory(const QString &id, const QString &reassignToName)
+bool CategoryModel::deleteCategory(const QString &id, const QString &reassignToName)
 {
     for (int i = 0; i < m_categories.size(); ++i) {
         if (m_categories[i].id == id) {
             const QString oldName = m_categories[i].name;
-            if (!reassignToName.isEmpty() && m_db) {
-                m_db->reassignCategoryTransactions(oldName, reassignToName, colorForCategory(reassignToName));
+            const QString targetName = reassignToName.trimmed();
+
+            int affectedTx = 0;
+            if (m_txModel) {
+                const QString normOld = oldName.trimmed().toLower();
+                for (const auto &tx : m_txModel->items()) {
+                    if (tx.category.trimmed().toLower() == normOld) {
+                        ++affectedTx;
+                    }
+                }
+            }
+            if (affectedTx > 0 && targetName.isEmpty()) {
+                return false;
+            }
+            if (!targetName.isEmpty() && targetName.compare(oldName, Qt::CaseInsensitive) == 0) {
+                return false;
+            }
+
+            if (!targetName.isEmpty() && m_db) {
+                m_db->reassignCategoryTransactions(oldName, targetName, colorForCategory(targetName));
                 if (m_txModel) {
                     m_txModel->refresh();
                 }
@@ -357,10 +404,12 @@ void CategoryModel::deleteCategory(const QString &id, const QString &reassignToN
             m_categories.removeAt(i);
             endRemoveRows();
             save();
+            Q_EMIT categoryDeleted(oldName, targetName);
             Q_EMIT categoriesChanged();
-            return;
+            return true;
         }
     }
+    return false;
 }
 
 QString CategoryModel::colorForCategory(const QString &name) const

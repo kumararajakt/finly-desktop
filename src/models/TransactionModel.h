@@ -167,6 +167,10 @@ public:
 
     void setSourceModel(QAbstractItemModel *sourceModel) override;
 
+public Q_SLOTS:
+    void onCategoryRenamed(const QString &oldName, const QString &newName, const QString &newColor);
+    void onCategoryDeleted(const QString &oldName, const QString &reassignedTo);
+
 Q_SIGNALS:
     void filterChanged();
 

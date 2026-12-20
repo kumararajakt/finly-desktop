@@ -170,6 +170,15 @@ int main(int argc, char *argv[])
     Finly::CategoryModel categoryModel(&db, &transactionModel);
     categoryModel.load();
 
+    QObject::connect(&categoryModel, &Finly::CategoryModel::categoryRenamed,
+                     &budgetModel, &Finly::BudgetModel::onCategoryRenamed);
+    QObject::connect(&categoryModel, &Finly::CategoryModel::categoryDeleted,
+                     &budgetModel, &Finly::BudgetModel::onCategoryDeleted);
+    QObject::connect(&categoryModel, &Finly::CategoryModel::categoryRenamed,
+                     &transactionFilter, &Finly::TransactionFilterProxyModel::onCategoryRenamed);
+    QObject::connect(&categoryModel, &Finly::CategoryModel::categoryDeleted,
+                     &transactionFilter, &Finly::TransactionFilterProxyModel::onCategoryDeleted);
+
     Finly::LoanModel loanModel(&db, &transactionModel);
     loanModel.load();
 
