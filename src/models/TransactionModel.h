@@ -165,6 +165,8 @@ public:
     Q_INVOKABLE void clearAllFilters();
     Q_INVOKABLE void sortByField(const QString &field, bool ascending);
 
+    void setSourceModel(QAbstractItemModel *sourceModel) override;
+
 Q_SIGNALS:
     void filterChanged();
 
@@ -173,6 +175,19 @@ protected:
     bool lessThan(const QModelIndex &left, const QModelIndex &right) const override;
 
 private:
+    template<typename Fn>
+    void applyFilterChange(Fn &&fn)
+    {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+        beginFilterChange();
+        fn();
+        endFilterChange(QSortFilterProxyModel::Direction::Rows);
+#else
+        fn();
+        invalidateFilter();
+#endif
+    }
+
     QString m_searchQuery;
     QString m_activeFilter = QStringLiteral("all");
     QString m_filterAccount;

@@ -534,12 +534,24 @@ TransactionFilterProxyModel::TransactionFilterProxyModel(QObject *parent)
     setDynamicSortFilter(true);
 }
 
+void TransactionFilterProxyModel::setSourceModel(QAbstractItemModel *sourceModel)
+{
+    if (this->sourceModel()) {
+        disconnect(this->sourceModel(), nullptr, this, nullptr);
+    }
+    QSortFilterProxyModel::setSourceModel(sourceModel);
+    if (sourceModel) {
+        connect(sourceModel, &QAbstractItemModel::modelReset, this, &TransactionFilterProxyModel::filterChanged);
+        connect(sourceModel, &QAbstractItemModel::rowsInserted, this, &TransactionFilterProxyModel::filterChanged);
+        connect(sourceModel, &QAbstractItemModel::rowsRemoved, this, &TransactionFilterProxyModel::filterChanged);
+    }
+}
+
 QString TransactionFilterProxyModel::searchQuery() const { return m_searchQuery; }
 void TransactionFilterProxyModel::setSearchQuery(const QString &q)
 {
     if (m_searchQuery == q) return;
-    m_searchQuery = q;
-    invalidateFilter();
+    applyFilterChange([&]() { m_searchQuery = q; });
     Q_EMIT filterChanged();
 }
 
@@ -547,8 +559,7 @@ QString TransactionFilterProxyModel::activeFilter() const { return m_activeFilte
 void TransactionFilterProxyModel::setActiveFilter(const QString &f)
 {
     if (m_activeFilter == f) return;
-    m_activeFilter = f;
-    invalidateFilter();
+    applyFilterChange([&]() { m_activeFilter = f; });
     Q_EMIT filterChanged();
 }
 
@@ -556,8 +567,7 @@ QString TransactionFilterProxyModel::filterAccount() const { return m_filterAcco
 void TransactionFilterProxyModel::setFilterAccount(const QString &acc)
 {
     if (m_filterAccount == acc) return;
-    m_filterAccount = acc;
-    invalidateFilter();
+    applyFilterChange([&]() { m_filterAccount = acc; });
     Q_EMIT filterChanged();
 }
 
@@ -565,8 +575,7 @@ QString TransactionFilterProxyModel::filterCategory() const { return m_filterCat
 void TransactionFilterProxyModel::setFilterCategory(const QString &cat)
 {
     if (m_filterCategory == cat) return;
-    m_filterCategory = cat;
-    invalidateFilter();
+    applyFilterChange([&]() { m_filterCategory = cat; });
     Q_EMIT filterChanged();
 }
 
@@ -574,8 +583,7 @@ QString TransactionFilterProxyModel::datePreset() const { return m_datePreset; }
 void TransactionFilterProxyModel::setDatePreset(const QString &preset)
 {
     if (m_datePreset == preset) return;
-    m_datePreset = preset;
-    invalidateFilter();
+    applyFilterChange([&]() { m_datePreset = preset; });
     Q_EMIT filterChanged();
 }
 
@@ -583,8 +591,7 @@ QString TransactionFilterProxyModel::customStartDate() const { return m_customSt
 void TransactionFilterProxyModel::setCustomStartDate(const QString &d)
 {
     if (m_customStartDate == d) return;
-    m_customStartDate = d;
-    invalidateFilter();
+    applyFilterChange([&]() { m_customStartDate = d; });
     Q_EMIT filterChanged();
 }
 
@@ -592,8 +599,7 @@ QString TransactionFilterProxyModel::customEndDate() const { return m_customEndD
 void TransactionFilterProxyModel::setCustomEndDate(const QString &d)
 {
     if (m_customEndDate == d) return;
-    m_customEndDate = d;
-    invalidateFilter();
+    applyFilterChange([&]() { m_customEndDate = d; });
     Q_EMIT filterChanged();
 }
 
@@ -601,8 +607,7 @@ QString TransactionFilterProxyModel::minAmount() const { return m_minAmount; }
 void TransactionFilterProxyModel::setMinAmount(const QString &v)
 {
     if (m_minAmount == v) return;
-    m_minAmount = v;
-    invalidateFilter();
+    applyFilterChange([&]() { m_minAmount = v; });
     Q_EMIT filterChanged();
 }
 
@@ -610,8 +615,7 @@ QString TransactionFilterProxyModel::maxAmount() const { return m_maxAmount; }
 void TransactionFilterProxyModel::setMaxAmount(const QString &v)
 {
     if (m_maxAmount == v) return;
-    m_maxAmount = v;
-    invalidateFilter();
+    applyFilterChange([&]() { m_maxAmount = v; });
     Q_EMIT filterChanged();
 }
 
@@ -628,14 +632,15 @@ int TransactionFilterProxyModel::activeFiltersCount() const
 
 void TransactionFilterProxyModel::clearAllFilters()
 {
-    m_filterAccount.clear();
-    m_filterCategory.clear();
-    m_datePreset = QStringLiteral("this_month");
-    m_customStartDate.clear();
-    m_customEndDate.clear();
-    m_minAmount.clear();
-    m_maxAmount.clear();
-    invalidateFilter();
+    applyFilterChange([&]() {
+        m_filterAccount.clear();
+        m_filterCategory.clear();
+        m_datePreset = QStringLiteral("this_month");
+        m_customStartDate.clear();
+        m_customEndDate.clear();
+        m_minAmount.clear();
+        m_maxAmount.clear();
+    });
     Q_EMIT filterChanged();
 }
 
@@ -647,38 +652,34 @@ void TransactionFilterProxyModel::sortByField(const QString &field, bool ascendi
 
 bool TransactionFilterProxyModel::filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const
 {
-    const QModelIndex idx = sourceModel()->index(sourceRow, 0, sourceParent);
-    const QString dateStr = idx.data(TransactionModel::DateRole).toString();
-    const QString payee = idx.data(TransactionModel::PayeeRole).toString();
-    const QString category = idx.data(TransactionModel::CategoryRole).toString();
-    const QString account = idx.data(TransactionModel::AccountRole).toString();
-    const QString toAccount = idx.data(TransactionModel::ToAccountRole).toString();
-    const double amount = idx.data(TransactionModel::AmountRole).toDouble();
-    const QString txType = idx.data(TransactionModel::TypeRole).toString();
-    const QString status = idx.data(TransactionModel::StatusRole).toString();
-    const QString notes = idx.data(TransactionModel::NotesRole).toString();
+    Q_UNUSED(sourceParent)
+    const auto *txModel = qobject_cast<const TransactionModel *>(sourceModel());
+    if (!txModel || sourceRow < 0 || sourceRow >= txModel->items().size()) {
+        return false;
+    }
+    const Transaction &t = txModel->items().at(sourceRow);
 
     // Active filter tab / sidebar smart filter
-    if (m_activeFilter == QStringLiteral("expense") && txType != QStringLiteral("expense")) return false;
-    if (m_activeFilter == QStringLiteral("income") && txType != QStringLiteral("income")) return false;
-    if (m_activeFilter == QStringLiteral("transfer") && txType != QStringLiteral("transfer")) return false;
-    if (m_activeFilter == QStringLiteral("pending") && status != QStringLiteral("pending")) return false;
-    if (m_activeFilter == QStringLiteral("cleared") && status != QStringLiteral("cleared")) return false;
-    if (m_activeFilter == QStringLiteral("flagged") && status != QStringLiteral("flagged")) return false;
+    if (m_activeFilter == QStringLiteral("expense") && t.type != QStringLiteral("expense")) return false;
+    if (m_activeFilter == QStringLiteral("income") && t.type != QStringLiteral("income")) return false;
+    if (m_activeFilter == QStringLiteral("transfer") && t.type != QStringLiteral("transfer")) return false;
+    if (m_activeFilter == QStringLiteral("pending") && t.status != QStringLiteral("pending")) return false;
+    if (m_activeFilter == QStringLiteral("cleared") && t.status != QStringLiteral("cleared")) return false;
+    if (m_activeFilter == QStringLiteral("flagged") && t.status != QStringLiteral("flagged")) return false;
     if (m_activeFilter.startsWith(QStringLiteral("account:"))) {
         const QString targetAcc = m_activeFilter.mid(8);
-        if (account != targetAcc && toAccount != targetAcc) return false;
+        if (t.account != targetAcc && t.toAccount != targetAcc) return false;
     }
     if (m_activeFilter.startsWith(QStringLiteral("category:"))) {
         const QString targetCat = m_activeFilter.mid(9);
-        if (category.compare(targetCat, Qt::CaseInsensitive) != 0) return false;
+        if (t.category.compare(targetCat, Qt::CaseInsensitive) != 0) return false;
     }
 
     // Advanced filters
-    if (!m_filterAccount.isEmpty() && account != m_filterAccount && toAccount != m_filterAccount) return false;
-    if (!m_filterCategory.isEmpty() && category.compare(m_filterCategory, Qt::CaseInsensitive) != 0) return false;
+    if (!m_filterAccount.isEmpty() && t.account != m_filterAccount && t.toAccount != m_filterAccount) return false;
+    if (!m_filterCategory.isEmpty() && t.category.compare(m_filterCategory, Qt::CaseInsensitive) != 0) return false;
 
-    const double absAmt = std::abs(amount);
+    const double absAmt = std::abs(t.amount);
     if (!m_minAmount.isEmpty()) {
         bool ok = false;
         const double minVal = m_minAmount.toDouble(&ok);
@@ -690,18 +691,18 @@ bool TransactionFilterProxyModel::filterAcceptsRow(int sourceRow, const QModelIn
         if (ok && absAmt > maxVal) return false;
     }
 
-    if (!TransactionModel::matchesDateFilter(dateStr, m_datePreset, m_customStartDate, m_customEndDate)) {
+    if (!TransactionModel::matchesDateFilter(t.date, m_datePreset, m_customStartDate, m_customEndDate)) {
         return false;
     }
 
     // Search query
-    const QString q = m_searchQuery.trimmed().toLower();
+    const QString q = m_searchQuery.trimmed();
     if (!q.isEmpty()) {
-        const bool match = payee.toLower().contains(q)
-            || category.toLower().contains(q)
-            || account.toLower().contains(q)
-            || toAccount.toLower().contains(q)
-            || notes.toLower().contains(q);
+        const bool match = t.payee.contains(q, Qt::CaseInsensitive)
+            || t.category.contains(q, Qt::CaseInsensitive)
+            || t.account.contains(q, Qt::CaseInsensitive)
+            || t.toAccount.contains(q, Qt::CaseInsensitive)
+            || t.notes.contains(q, Qt::CaseInsensitive);
         if (!match) return false;
     }
 
@@ -710,17 +711,24 @@ bool TransactionFilterProxyModel::filterAcceptsRow(int sourceRow, const QModelIn
 
 bool TransactionFilterProxyModel::lessThan(const QModelIndex &left, const QModelIndex &right) const
 {
-    if (m_sortField == QStringLiteral("amount")) {
-        return left.data(TransactionModel::AmountRole).toDouble() < right.data(TransactionModel::AmountRole).toDouble();
-    }
-    if (m_sortField == QStringLiteral("payee")) {
-        return left.data(TransactionModel::PayeeRole).toString().compare(right.data(TransactionModel::PayeeRole).toString(), Qt::CaseInsensitive) < 0;
-    }
-    if (m_sortField == QStringLiteral("category")) {
-        return left.data(TransactionModel::CategoryRole).toString().compare(right.data(TransactionModel::CategoryRole).toString(), Qt::CaseInsensitive) < 0;
-    }
-    if (m_sortField == QStringLiteral("status")) {
-        return left.data(TransactionModel::StatusRole).toString() < right.data(TransactionModel::StatusRole).toString();
+    const auto *txModel = qobject_cast<const TransactionModel *>(sourceModel());
+    if (txModel && left.row() >= 0 && left.row() < txModel->items().size()
+        && right.row() >= 0 && right.row() < txModel->items().size()) {
+        const Transaction &l = txModel->items().at(left.row());
+        const Transaction &r = txModel->items().at(right.row());
+        if (m_sortField == QStringLiteral("amount")) {
+            return l.amount < r.amount;
+        }
+        if (m_sortField == QStringLiteral("payee")) {
+            return l.payee.compare(r.payee, Qt::CaseInsensitive) < 0;
+        }
+        if (m_sortField == QStringLiteral("category")) {
+            return l.category.compare(r.category, Qt::CaseInsensitive) < 0;
+        }
+        if (m_sortField == QStringLiteral("status")) {
+            return l.status < r.status;
+        }
+        return l.date < r.date;
     }
     return left.data(TransactionModel::DateRole).toString() < right.data(TransactionModel::DateRole).toString();
 }

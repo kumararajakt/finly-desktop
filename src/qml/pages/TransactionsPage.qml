@@ -7,11 +7,18 @@ AppPage {
     id: page
 
     title: qsTr("Transactions")
+    scrollable: false
 
     property bool showFilters: false
     property var selectedIds: []
+    property var selectedMap: ({})
     property string sortField: "date"
     property bool sortAscending: false
+
+    readonly property string iconAi: FinlyTheme.icon("quickopen")
+    readonly property string iconEdit: FinlyTheme.icon("document-edit")
+    readonly property string iconFlag: FinlyTheme.icon("flag")
+    readonly property string iconDelete: FinlyTheme.icon("edit-delete")
 
     signal openAddTransaction()
     signal openEditTransaction(var txData)
@@ -57,8 +64,17 @@ AppPage {
         TransactionFilter.sortByField(page.sortField, page.sortAscending)
     }
 
+    function setSelection(ids) {
+        var map = {}
+        for (var i = 0; i < ids.length; ++i) {
+            map[ids[i]] = true
+        }
+        page.selectedMap = map
+        page.selectedIds = ids
+    }
+
     function isSelected(txId) {
-        return page.selectedIds.indexOf(txId) !== -1
+        return !!page.selectedMap[txId]
     }
 
     function toggleRowSelection(txId) {
@@ -69,7 +85,7 @@ AppPage {
         } else {
             copy.splice(idx, 1)
         }
-        page.selectedIds = copy
+        page.setSelection(copy)
     }
 
     // Search & Segmented Filter Tabs
@@ -254,7 +270,7 @@ AppPage {
             Action {
                 text: qsTr("Clear")
                 icon.source: FinlyTheme.icon("edit-clear")
-                onTriggered: page.selectedIds = []
+                onTriggered: page.setSelection([])
             }
         ]
     }
@@ -263,7 +279,7 @@ AppPage {
     AppPlaceholder {
         visible: TransactionFilter.filteredCount === 0
         Layout.fillWidth: true
-        Layout.topMargin: FinlyTheme.gridUnit * 3
+        Layout.fillHeight: true
         iconName: "view-list-details"
         text: Transactions.count === 0 ? qsTr("No transactions yet") : qsTr("No matching transactions")
         explanation: Transactions.count === 0
@@ -276,11 +292,12 @@ AppPage {
         }
     }
 
-    // Table Card
+    // Table Card (virtualized ListView for smooth scrolling on large datasets)
     AppCard {
         id: tableCard
         visible: TransactionFilter.filteredCount > 0
         Layout.fillWidth: true
+        Layout.fillHeight: true
 
         readonly property int colCheckW: 32
         readonly property int colDateW: 96
@@ -309,9 +326,9 @@ AppPage {
                             for (var i = 0; i < TransactionFilter.filteredCount; ++i) {
                                 all.push(TransactionFilter.data(TransactionFilter.index(i, 0), Qt.UserRole + 1))
                             }
-                            page.selectedIds = all
+                            page.setSelection(all)
                         } else {
-                            page.selectedIds = []
+                            page.setSelection([])
                         }
                     }
                 }
@@ -373,252 +390,295 @@ AppPage {
                 visible: root.isWidescreen
             }
 
-            Repeater {
+            ListView {
+                id: txListView
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
                 model: TransactionFilter
+                reuseItems: true
+                cacheBuffer: 400
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
-                delegate: ColumnLayout {
-                    id: txRow
-                    required property string txId
-                    required property string date
-                    required property string payee
-                    required property string category
-                    required property string categoryColor
-                    required property string account
-                    required property string toAccount
-                    required property double amount
-                    required property string txType
-                    required property string status
-                    required property string notes
+                delegate: root.isWidescreen ? desktopRowComponent : mobileRowComponent
+            }
+        }
+    }
 
+    Component {
+        id: desktopRowComponent
+
+        Item {
+            id: txRow
+            required property string txId
+            required property string date
+            required property string payee
+            required property string category
+            required property string categoryColor
+            required property string account
+            required property string toAccount
+            required property double amount
+            required property string txType
+            required property string status
+            required property string notes
+
+            width: ListView.view ? ListView.view.width : 0
+            height: 50
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.bottomMargin: 1
+                spacing: FinlyTheme.smallSpacing
+
+                CheckBox {
+                    Layout.preferredWidth: tableCard.colCheckW
+                    Layout.minimumWidth: tableCard.colCheckW
+                    Layout.maximumWidth: tableCard.colCheckW
+                    checked: !!page.selectedMap[txRow.txId]
+                    onToggled: page.toggleRowSelection(txRow.txId)
+                }
+
+                Label {
+                    text: txRow.date
+                    font.pixelSize: 12
+                    Layout.preferredWidth: tableCard.colDateW
+                    Layout.minimumWidth: tableCard.colDateW
+                    Layout.maximumWidth: tableCard.colDateW
+                }
+
+                ColumnLayout {
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 140
+                    Layout.preferredWidth: 100
                     spacing: 0
-
-                    // Desktop Table Row
-                    RowLayout {
-                        visible: root.isWidescreen
+                    Label {
                         Layout.fillWidth: true
-                        Layout.topMargin: 6
-                        Layout.bottomMargin: 6
-                        spacing: FinlyTheme.smallSpacing
-
-                        CheckBox {
-                            Layout.preferredWidth: tableCard.colCheckW
-                            Layout.minimumWidth: tableCard.colCheckW
-                            Layout.maximumWidth: tableCard.colCheckW
-                            checked: page.isSelected(txRow.txId)
-                            onToggled: page.toggleRowSelection(txRow.txId)
-                        }
-
-                        Label {
-                            text: txRow.date
-                            font.pixelSize: 12
-                            Layout.preferredWidth: tableCard.colDateW
-                            Layout.minimumWidth: tableCard.colDateW
-                            Layout.maximumWidth: tableCard.colDateW
-                        }
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            Layout.minimumWidth: 140
-                            Layout.preferredWidth: 100
-                            spacing: 0
-                            Label {
-                                Layout.fillWidth: true
-                                text: txRow.payee
-                                font.bold: true
-                                elide: Text.ElideRight
-                            }
-                            Label {
-                                visible: txRow.notes.length > 0
-                                Layout.fillWidth: true
-                                text: txRow.notes
-                                font.pixelSize: 10
-                                opacity: 0.65
-                                elide: Text.ElideRight
-                            }
-                        }
-
-                        RowLayout {
-                            Layout.preferredWidth: tableCard.colCatW
-                            Layout.minimumWidth: tableCard.colCatW
-                            Layout.maximumWidth: tableCard.colCatW
-                            spacing: 6
-                            Rectangle {
-                                width: 8
-                                height: 8
-                                radius: 4
-                                color: txRow.categoryColor || FinlyTheme.highlightColor
-                            }
-                            Label {
-                                Layout.fillWidth: true
-                                text: txRow.category
-                                font.pixelSize: 12
-                                elide: Text.ElideRight
-                            }
-                        }
-
-                        Label {
-                            Layout.preferredWidth: tableCard.colAccW
-                            Layout.minimumWidth: tableCard.colAccW
-                            Layout.maximumWidth: tableCard.colAccW
-                            text: txRow.txType === "transfer" && txRow.toAccount.length > 0
-                                ? txRow.account + " → " + txRow.toAccount
-                                : txRow.account
-                            font.pixelSize: 12
-                            opacity: 0.8
-                            elide: Text.ElideRight
-                        }
-
-                        Label {
-                            Layout.preferredWidth: tableCard.colAmtW
-                            Layout.minimumWidth: tableCard.colAmtW
-                            Layout.maximumWidth: tableCard.colAmtW
-                            horizontalAlignment: Text.AlignRight
-                            rightPadding: 8
-                            text: (txRow.amount > 0 && txRow.txType !== "transfer" ? "+" : "") + root.formatMoney(txRow.amount)
-                            font.bold: true
-                            elide: Text.ElideRight
-                            color: txRow.txType === "transfer"
-                                ? FinlyTheme.textColor
-                                : (txRow.amount >= 0 ? FinlyTheme.positiveTextColor : FinlyTheme.negativeTextColor)
-                        }
-
-                        Label {
-                            Layout.preferredWidth: tableCard.colStatusW
-                            Layout.minimumWidth: tableCard.colStatusW
-                            Layout.maximumWidth: tableCard.colStatusW
-                            horizontalAlignment: Text.AlignHCenter
-                            text: txRow.status.toUpperCase()
-                            font.pixelSize: 10
-                            font.bold: true
-                            color: txRow.status === "flagged"
-                                ? FinlyTheme.neutralTextColor
-                                : (txRow.status === "pending" ? FinlyTheme.disabledTextColor : FinlyTheme.positiveTextColor)
-                        }
-
-                        RowLayout {
-                            Layout.preferredWidth: tableCard.colActionsW
-                            Layout.minimumWidth: tableCard.colActionsW
-                            Layout.maximumWidth: tableCard.colActionsW
-                            spacing: 2
-
-                            ToolButton {
-                                visible: SettingsMgr.aiEnabled
-                                icon.source: FinlyTheme.icon("quickopen")
-                                ToolTip.visible: hovered
-                                ToolTip.text: qsTr("Review with Finly AI")
-                                onClicked: page.openAskFinly(qsTr("Review transaction at %1 for %2").arg(txRow.payee).arg(root.formatMoney(Math.abs(txRow.amount))))
-                            }
-
-                            ToolButton {
-                                icon.source: FinlyTheme.icon("document-edit")
-                                ToolTip.visible: hovered
-                                ToolTip.text: qsTr("Edit Transaction")
-                                onClicked: page.openEditTransaction({
-                                    id: txRow.txId,
-                                    date: txRow.date,
-                                    payee: txRow.payee,
-                                    category: txRow.category,
-                                    categoryColor: txRow.categoryColor,
-                                    account: txRow.account,
-                                    toAccount: txRow.toAccount,
-                                    amount: txRow.amount,
-                                    type: txRow.txType,
-                                    status: txRow.status,
-                                    notes: txRow.notes
-                                })
-                            }
-
-                            ToolButton {
-                                icon.source: FinlyTheme.icon("flag")
-                                ToolTip.visible: hovered
-                                ToolTip.text: txRow.status === "flagged" ? qsTr("Unflag") : qsTr("Flag")
-                                onClicked: Transactions.toggleFlagTransaction(txRow.txId)
-                            }
-
-                            ToolButton {
-                                icon.source: FinlyTheme.icon("edit-delete")
-                                ToolTip.visible: hovered
-                                ToolTip.text: qsTr("Delete Transaction")
-                                onClicked: Transactions.deleteTransaction(txRow.txId)
-                            }
-                        }
+                        text: txRow.payee
+                        font.bold: true
+                        elide: Text.ElideRight
                     }
-
-                    // Mobile / Narrow Compact Row
-                    ColumnLayout {
-                        visible: !root.isWidescreen
+                    Label {
+                        visible: txRow.notes.length > 0
                         Layout.fillWidth: true
-                        Layout.topMargin: 8
-                        Layout.bottomMargin: 8
-                        spacing: 4
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: FinlyTheme.smallSpacing
-
-                            CheckBox {
-                                checked: page.isSelected(txRow.txId)
-                                onToggled: page.toggleRowSelection(txRow.txId)
-                            }
-                            Label {
-                                Layout.fillWidth: true
-                                text: txRow.payee
-                                font.bold: true
-                                elide: Text.ElideRight
-                            }
-                            Label {
-                                text: (txRow.amount > 0 && txRow.txType !== "transfer" ? "+" : "") + root.formatMoney(txRow.amount)
-                                font.bold: true
-                                color: txRow.txType === "transfer"
-                                    ? FinlyTheme.textColor
-                                    : (txRow.amount >= 0 ? FinlyTheme.positiveTextColor : FinlyTheme.negativeTextColor)
-                            }
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Layout.leftMargin: 32
-                            spacing: FinlyTheme.smallSpacing
-
-                            Label {
-                                text: txRow.date + " · " + txRow.category + " · " + txRow.account
-                                font.pixelSize: 11
-                                opacity: 0.75
-                                Layout.fillWidth: true
-                                elide: Text.ElideRight
-                            }
-                            ToolButton {
-                                icon.source: FinlyTheme.icon("document-edit")
-                                onClicked: page.openEditTransaction({
-                                    id: txRow.txId,
-                                    date: txRow.date,
-                                    payee: txRow.payee,
-                                    category: txRow.category,
-                                    categoryColor: txRow.categoryColor,
-                                    account: txRow.account,
-                                    toAccount: txRow.toAccount,
-                                    amount: txRow.amount,
-                                    type: txRow.txType,
-                                    status: txRow.status,
-                                    notes: txRow.notes
-                                })
-                            }
-                            ToolButton {
-                                icon.source: FinlyTheme.icon("flag")
-                                onClicked: Transactions.toggleFlagTransaction(txRow.txId)
-                            }
-                            ToolButton {
-                                icon.source: FinlyTheme.icon("edit-delete")
-                                onClicked: Transactions.deleteTransaction(txRow.txId)
-                            }
-                        }
-                    }
-
-                    AppSeparator {
-                        visible: root.isWidescreen
+                        text: txRow.notes
+                        font.pixelSize: 10
+                        opacity: 0.65
+                        elide: Text.ElideRight
                     }
                 }
+
+                RowLayout {
+                    Layout.preferredWidth: tableCard.colCatW
+                    Layout.minimumWidth: tableCard.colCatW
+                    Layout.maximumWidth: tableCard.colCatW
+                    spacing: 6
+                    Rectangle {
+                        width: 8
+                        height: 8
+                        radius: 4
+                        color: txRow.categoryColor || FinlyTheme.highlightColor
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: txRow.category
+                        font.pixelSize: 12
+                        elide: Text.ElideRight
+                    }
+                }
+
+                Label {
+                    Layout.preferredWidth: tableCard.colAccW
+                    Layout.minimumWidth: tableCard.colAccW
+                    Layout.maximumWidth: tableCard.colAccW
+                    text: txRow.txType === "transfer" && txRow.toAccount.length > 0
+                        ? txRow.account + " → " + txRow.toAccount
+                        : txRow.account
+                    font.pixelSize: 12
+                    opacity: 0.8
+                    elide: Text.ElideRight
+                }
+
+                Label {
+                    Layout.preferredWidth: tableCard.colAmtW
+                    Layout.minimumWidth: tableCard.colAmtW
+                    Layout.maximumWidth: tableCard.colAmtW
+                    horizontalAlignment: Text.AlignRight
+                    rightPadding: 8
+                    text: (txRow.amount > 0 && txRow.txType !== "transfer" ? "+" : "") + root.formatMoney(txRow.amount)
+                    font.bold: true
+                    elide: Text.ElideRight
+                    color: txRow.txType === "transfer"
+                        ? FinlyTheme.textColor
+                        : (txRow.amount >= 0 ? FinlyTheme.positiveTextColor : FinlyTheme.negativeTextColor)
+                }
+
+                Label {
+                    Layout.preferredWidth: tableCard.colStatusW
+                    Layout.minimumWidth: tableCard.colStatusW
+                    Layout.maximumWidth: tableCard.colStatusW
+                    horizontalAlignment: Text.AlignHCenter
+                    text: txRow.status.toUpperCase()
+                    font.pixelSize: 10
+                    font.bold: true
+                    color: txRow.status === "flagged"
+                        ? FinlyTheme.neutralTextColor
+                        : (txRow.status === "pending" ? FinlyTheme.disabledTextColor : FinlyTheme.positiveTextColor)
+                }
+
+                RowLayout {
+                    Layout.preferredWidth: tableCard.colActionsW
+                    Layout.minimumWidth: tableCard.colActionsW
+                    Layout.maximumWidth: tableCard.colActionsW
+                    spacing: 2
+
+                    ToolButton {
+                        visible: SettingsMgr.aiEnabled
+                        icon.source: page.iconAi
+                        ToolTip.visible: hovered
+                        ToolTip.text: qsTr("Review with Finly AI")
+                        onClicked: page.openAskFinly(qsTr("Review transaction at %1 for %2").arg(txRow.payee).arg(root.formatMoney(Math.abs(txRow.amount))))
+                    }
+
+                    ToolButton {
+                        icon.source: page.iconEdit
+                        ToolTip.visible: hovered
+                        ToolTip.text: qsTr("Edit Transaction")
+                        onClicked: page.openEditTransaction({
+                            id: txRow.txId,
+                            date: txRow.date,
+                            payee: txRow.payee,
+                            category: txRow.category,
+                            categoryColor: txRow.categoryColor,
+                            account: txRow.account,
+                            toAccount: txRow.toAccount,
+                            amount: txRow.amount,
+                            type: txRow.txType,
+                            status: txRow.status,
+                            notes: txRow.notes
+                        })
+                    }
+
+                    ToolButton {
+                        icon.source: page.iconFlag
+                        ToolTip.visible: hovered
+                        ToolTip.text: txRow.status === "flagged" ? qsTr("Unflag") : qsTr("Flag")
+                        onClicked: Transactions.toggleFlagTransaction(txRow.txId)
+                    }
+
+                    ToolButton {
+                        icon.source: page.iconDelete
+                        ToolTip.visible: hovered
+                        ToolTip.text: qsTr("Delete Transaction")
+                        onClicked: Transactions.deleteTransaction(txRow.txId)
+                    }
+                }
+            }
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: 1
+                color: FinlyTheme.borderColor
+            }
+        }
+    }
+
+    Component {
+        id: mobileRowComponent
+
+        Item {
+            id: txRow
+            required property string txId
+            required property string date
+            required property string payee
+            required property string category
+            required property string categoryColor
+            required property string account
+            required property string toAccount
+            required property double amount
+            required property string txType
+            required property string status
+            required property string notes
+
+            width: ListView.view ? ListView.view.width : 0
+            height: 76
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.topMargin: 6
+                anchors.bottomMargin: 7
+                spacing: 4
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: FinlyTheme.smallSpacing
+
+                    CheckBox {
+                        checked: !!page.selectedMap[txRow.txId]
+                        onToggled: page.toggleRowSelection(txRow.txId)
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: txRow.payee
+                        font.bold: true
+                        elide: Text.ElideRight
+                    }
+                    Label {
+                        text: (txRow.amount > 0 && txRow.txType !== "transfer" ? "+" : "") + root.formatMoney(txRow.amount)
+                        font.bold: true
+                        color: txRow.txType === "transfer"
+                            ? FinlyTheme.textColor
+                            : (txRow.amount >= 0 ? FinlyTheme.positiveTextColor : FinlyTheme.negativeTextColor)
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 32
+                    spacing: FinlyTheme.smallSpacing
+
+                    Label {
+                        text: txRow.date + " · " + txRow.category + " · " + txRow.account
+                        font.pixelSize: 11
+                        opacity: 0.75
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                    }
+                    ToolButton {
+                        icon.source: page.iconEdit
+                        onClicked: page.openEditTransaction({
+                            id: txRow.txId,
+                            date: txRow.date,
+                            payee: txRow.payee,
+                            category: txRow.category,
+                            categoryColor: txRow.categoryColor,
+                            account: txRow.account,
+                            toAccount: txRow.toAccount,
+                            amount: txRow.amount,
+                            type: txRow.txType,
+                            status: txRow.status,
+                            notes: txRow.notes
+                        })
+                    }
+                    ToolButton {
+                        icon.source: page.iconFlag
+                        onClicked: Transactions.toggleFlagTransaction(txRow.txId)
+                    }
+                    ToolButton {
+                        icon.source: page.iconDelete
+                        onClicked: Transactions.deleteTransaction(txRow.txId)
+                    }
+                }
+            }
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: 1
+                color: FinlyTheme.borderColor
             }
         }
     }

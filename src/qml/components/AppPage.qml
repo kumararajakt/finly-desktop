@@ -6,6 +6,7 @@ Page {
     id: page
 
     property list<Action> pageActions
+    property bool scrollable: true
     default property alias pageContent: contentContainer.data
 
     header: ToolBar {
@@ -45,16 +46,25 @@ Page {
         }
     }
 
-    ScrollView {
+    Flickable {
+        id: pageScroll
         anchors.fill: parent
-        contentWidth: availableWidth
+        contentWidth: width
+        contentHeight: page.scrollable ? contentContainer.implicitHeight + FinlyTheme.largeSpacing * 2 : height
+        interactive: page.scrollable
+        boundsBehavior: Flickable.StopAtBounds
         clip: true
+
+        ScrollBar.vertical: ScrollBar {
+            policy: page.scrollable ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+        }
 
         ColumnLayout {
             id: contentContainer
-            width: parent.width - FinlyTheme.largeSpacing * 2
             x: FinlyTheme.largeSpacing
             y: FinlyTheme.largeSpacing
+            width: pageScroll.width - FinlyTheme.largeSpacing * 2
+            height: page.scrollable ? implicitHeight : Math.max(0, pageScroll.height - FinlyTheme.largeSpacing * 2)
             spacing: FinlyTheme.largeSpacing
         }
     }
