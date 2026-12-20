@@ -3,6 +3,7 @@
 #include <QDate>
 #include <QFile>
 #include <QFileInfo>
+#include <QLocale>
 #include <QTextStream>
 #include <QUrl>
 
@@ -144,13 +145,27 @@ QString CsvService::normalizeDate(const QString &rawDate, const QString &formatH
             QStringLiteral("MM-dd-yyyy"),
             QStringLiteral("d/M/yyyy"),
             QStringLiteral("dd MMM yyyy"),
+            QStringLiteral("d MMM yyyy"),
+            QStringLiteral("dd-MMM-yyyy"),
+            QStringLiteral("d-MMM-yyyy"),
+            QStringLiteral("dd MMM, yyyy"),
         };
     }
 
-    for (const QString &fmt : formats) {
-        const QDate d = QDate::fromString(trimmed.left(10), fmt);
-        if (d.isValid()) {
-            return d.toString(Qt::ISODate);
+    const QLocale cLocale = QLocale::c();
+    const QStringList candidates = (trimmed.size() > 10)
+        ? QStringList{trimmed, trimmed.left(10)}
+        : QStringList{trimmed};
+
+    for (const QString &candidate : candidates) {
+        for (const QString &fmt : formats) {
+            QDate d = cLocale.toDate(candidate, fmt);
+            if (!d.isValid()) {
+                d = QDate::fromString(candidate, fmt);
+            }
+            if (d.isValid()) {
+                return d.toString(Qt::ISODate);
+            }
         }
     }
     const QDate iso = QDate::fromString(trimmed.left(10), Qt::ISODate);

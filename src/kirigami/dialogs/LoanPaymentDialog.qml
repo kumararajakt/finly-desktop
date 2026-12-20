@@ -23,7 +23,7 @@ Kirigami.Dialog {
         } else {
             amountField.text = "";
         }
-        dateField.text = Qt.formatDate(new Date(), "yyyy-MM-dd");
+        dateField.selectedDate = Qt.formatDate(new Date(), "yyyy-MM-dd");
         notesField.text = "";
         amountField.forceActiveFocus();
     }
@@ -36,7 +36,7 @@ Kirigami.Dialog {
             targetLoan.id,
             amt,
             accountCombo.currentText,
-            dateField.text.trim(),
+            dateField.selectedDate.trim(),
             notesField.text.trim()
         );
     }
@@ -84,11 +84,12 @@ Kirigami.Dialog {
                 Layout.fillWidth: true
             }
 
-            Controls.TextField {
+            FinlyDatePicker {
                 id: dateField
                 Kirigami.FormData.label: i18n("Date:")
                 Layout.fillWidth: true
-                placeholderText: "YYYY-MM-DD"
+                placeholderText: i18n("Select date")
+                onDateSelected: (isoDate) => selectedDate = isoDate
             }
 
             Controls.TextField {

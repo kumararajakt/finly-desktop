@@ -143,7 +143,11 @@ Item {
             var winW = picker.Window.window ? picker.Window.window.width : 800;
             return (pos.x + width > winW - 8) ? Math.min(0, picker.width - width) : 0;
         }
-        y: picker.height + 4
+        y: {
+            var pos = picker.mapToItem(null, 0, 0);
+            var winH = picker.Window.window ? picker.Window.window.height : 600;
+            return (pos.y + picker.height + 320 > winH) ? -implicitHeight - 4 : picker.height + 4;
+        }
 
         background: Rectangle {
             color: Kirigami.Theme.backgroundColor

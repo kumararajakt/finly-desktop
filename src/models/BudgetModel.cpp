@@ -50,7 +50,7 @@ QVariant BudgetModel::data(const QModelIndex &index, int role) const
         return {};
     }
     const BudgetItem &b = m_budgets.at(index.row());
-    const double spent = m_txModel ? m_txModel->spentForCategory(b.category) : 0.0;
+    const double spent = m_txModel ? m_txModel->spentForCategory(b.category, b.period) : 0.0;
     const double remaining = b.limit - spent;
     const int pct = b.limit > 0.0 ? qRound((spent / b.limit) * 100.0) : 0;
 
@@ -109,7 +109,7 @@ double BudgetModel::totalSpent() const
     }
     double sum = 0.0;
     for (const auto &b : m_budgets) {
-        sum += m_txModel->spentForCategory(b.category);
+        sum += m_txModel->spentForCategory(b.category, b.period);
     }
     return sum;
 }
@@ -132,7 +132,7 @@ int BudgetModel::healthyCount() const
 {
     int count = 0;
     for (const auto &b : m_budgets) {
-        const double spent = m_txModel ? m_txModel->spentForCategory(b.category) : 0.0;
+        const double spent = m_txModel ? m_txModel->spentForCategory(b.category, b.period) : 0.0;
         if (computeStatus(spent, b.limit) == QStringLiteral("healthy")) ++count;
     }
     return count;
@@ -142,7 +142,7 @@ int BudgetModel::warningCount() const
 {
     int count = 0;
     for (const auto &b : m_budgets) {
-        const double spent = m_txModel ? m_txModel->spentForCategory(b.category) : 0.0;
+        const double spent = m_txModel ? m_txModel->spentForCategory(b.category, b.period) : 0.0;
         if (computeStatus(spent, b.limit) == QStringLiteral("warning")) ++count;
     }
     return count;
@@ -152,7 +152,7 @@ int BudgetModel::overCount() const
 {
     int count = 0;
     for (const auto &b : m_budgets) {
-        const double spent = m_txModel ? m_txModel->spentForCategory(b.category) : 0.0;
+        const double spent = m_txModel ? m_txModel->spentForCategory(b.category, b.period) : 0.0;
         if (computeStatus(spent, b.limit) == QStringLiteral("over")) ++count;
     }
     return count;

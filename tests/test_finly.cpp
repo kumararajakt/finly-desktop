@@ -85,8 +85,13 @@ private Q_SLOTS:
         accounts.addAccount(QStringLiteral("Checking"), QStringLiteral("checking"), 1000.0);
         TransactionModel txs(&db, &accounts);
 
+        const QDate today = QDate::currentDate();
+        const QString thisMonthDate = QDate(today.year(), today.month(), 1).toString(Qt::ISODate);
+        const QDate prevMonth = today.addMonths(-1);
+        const QString prevMonthDate = QDate(prevMonth.year(), prevMonth.month(), 10).toString(Qt::ISODate);
+
         txs.addTransaction({
-            {QStringLiteral("date"), QStringLiteral("2026-11-05")},
+            {QStringLiteral("date"), thisMonthDate},
             {QStringLiteral("payee"), QStringLiteral("Cafe")},
             {QStringLiteral("category"), QStringLiteral("Dining Out")},
             {QStringLiteral("account"), QStringLiteral("Checking")},
@@ -94,10 +99,21 @@ private Q_SLOTS:
             {QStringLiteral("type"), QStringLiteral("expense")},
             {QStringLiteral("status"), QStringLiteral("cleared")},
         });
+        // Older month's expense should NOT count toward monthly budget
+        txs.addTransaction({
+            {QStringLiteral("date"), prevMonthDate},
+            {QStringLiteral("payee"), QStringLiteral("Old Cafe")},
+            {QStringLiteral("category"), QStringLiteral("Dining Out")},
+            {QStringLiteral("account"), QStringLiteral("Checking")},
+            {QStringLiteral("amount"), -50.0},
+            {QStringLiteral("type"), QStringLiteral("expense")},
+            {QStringLiteral("status"), QStringLiteral("cleared")},
+        });
 
         BudgetModel budgets(&db, &txs);
         budgets.addBudget(QStringLiteral("Dining Out"), 100.0, QStringLiteral("#f59e0b"));
-        QCOMPARE(budgets.warningCount(), 1); // 90% -> warning
+        QCOMPARE(budgets.totalSpent(), 90.0);
+        QCOMPARE(budgets.warningCount(), 1); // 90% -> warning (not 140% over!)
 
         LoanModel loans(&db, &txs);
         loans.addLoan(QStringLiteral("Alex"), QStringLiteral("lent"), 100.0, QStringLiteral("Checking"),
@@ -116,6 +132,10 @@ private Q_SLOTS:
         CsvService csv;
         QCOMPARE(csv.normalizeDate(QStringLiteral("23/11/2026"), QStringLiteral("DD/MM/YYYY")), QStringLiteral("2026-11-23"));
         QCOMPARE(csv.normalizeDate(QStringLiteral("11/23/2026"), QStringLiteral("MM/DD/YYYY")), QStringLiteral("2026-11-23"));
+        QCOMPARE(csv.normalizeDate(QStringLiteral("23 Nov 2026"), QStringLiteral("auto")), QStringLiteral("2026-11-23"));
+        QCOMPARE(csv.normalizeDate(QStringLiteral("3 Nov 2026"), QStringLiteral("auto")), QStringLiteral("2026-11-03"));
+        QCOMPARE(csv.normalizeDate(QStringLiteral("23-Nov-2026"), QStringLiteral("auto")), QStringLiteral("2026-11-23"));
+        QCOMPARE(csv.normalizeDate(QStringLiteral("2026-11-23T14:30:00Z"), QStringLiteral("auto")), QStringLiteral("2026-11-23"));
         QCOMPARE(csv.guessCategory(QStringLiteral("Starbucks Coffee"), QString()), QStringLiteral("Dining Out"));
         QCOMPARE(csv.guessCategory(QStringLiteral("Monthly Salary"), QString()), QStringLiteral("Salary"));
 
@@ -407,8 +427,9 @@ private Q_SLOTS:
         }
         QVERIFY(!coffeeId.isEmpty());
 
+        const QString todayIso = QDate::currentDate().toString(Qt::ISODate);
         txs.addTransaction({
-            {QStringLiteral("date"), QStringLiteral("2026-11-15")},
+            {QStringLiteral("date"), todayIso},
             {QStringLiteral("payee"), QStringLiteral("Cafe")},
             {QStringLiteral("category"), QStringLiteral("Coffee")},
             {QStringLiteral("account"), QStringLiteral("Checking")},
@@ -446,6 +467,65 @@ private Q_SLOTS:
         QCOMPARE(proxy.filterCategory(), QStringLiteral("Dining Out"));
         QCOMPARE(proxy.activeFilter(), QStringLiteral("category:Dining Out"));
         QCOMPARE(proxy.rowCount(), 1);
+    }
+
+    void testDuplicateDetectionAndAccountDelete()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        DatabaseManager db;
+        QVERIFY(db.initialize(dir.filePath(QStringLiteral("test.db"))));
+
+        AccountModel accounts(&db);
+        accounts.addAccount(QStringLiteral("Checking"), QStringLiteral("checking"), 1000.0);
+        accounts.addAccount(QStringLiteral("Savings"), QStringLiteral("savings"), 500.0);
+        accounts.addAccount(QStringLiteral("TempCard"), QStringLiteral("credit"), 0.0);
+        TransactionModel txs(&db, &accounts);
+
+        txs.addTransaction({
+            {QStringLiteral("date"), QStringLiteral("2026-11-05")},
+            {QStringLiteral("payee"), QStringLiteral("Amazon India")},
+            {QStringLiteral("category"), QStringLiteral("Shopping")},
+            {QStringLiteral("account"), QStringLiteral("TempCard")},
+            {QStringLiteral("amount"), -250.0},
+            {QStringLiteral("type"), QStringLiteral("expense")},
+            {QStringLiteral("status"), QStringLiteral("cleared")},
+        });
+        txs.addTransaction({
+            {QStringLiteral("date"), QStringLiteral("2026-11-06")},
+            {QStringLiteral("payee"), QStringLiteral("Transfer to Savings")},
+            {QStringLiteral("category"), QStringLiteral("Transfer")},
+            {QStringLiteral("account"), QStringLiteral("Checking")},
+            {QStringLiteral("toAccount"), QStringLiteral("Savings")},
+            {QStringLiteral("amount"), -200.0},
+            {QStringLiteral("type"), QStringLiteral("transfer")},
+            {QStringLiteral("status"), QStringLiteral("cleared")},
+        });
+
+        // Duplicate detection
+        QVERIFY(txs.isDuplicateTransaction(QStringLiteral("2026-11-05"), -250.0, QStringLiteral("amazon india"), QStringLiteral("tempcard")));
+        QVERIFY(!txs.isDuplicateTransaction(QStringLiteral("2026-11-05"), -251.0, QStringLiteral("Amazon India"), QStringLiteral("TempCard")));
+        QVERIFY(!txs.isDuplicateTransaction(QStringLiteral("2026-11-06"), -250.0, QStringLiteral("Amazon India"), QStringLiteral("TempCard")));
+
+        // Account transaction count
+        QCOMPARE(accounts.transactionCountForAccount(QStringLiteral("TempCard")), 1);
+        QCOMPARE(accounts.transactionCountForAccount(QStringLiteral("Savings")), 1);
+
+        // Delete TempCard and reassign its transaction & -250 balance to Checking
+        QVERIFY(accounts.deleteAccount(QStringLiteral("TempCard"), QStringLiteral("Checking"), false));
+        txs.refresh();
+        QCOMPARE(accounts.rowCount(), 2);
+        // Checking had 1000 - 200 = 800, plus TempCard (-250) = 550; Savings = 700
+        QCOMPARE(accounts.totalNetWorth(), 1250.0);
+        QCOMPARE(accounts.transactionCountForAccount(QStringLiteral("Checking")), 2);
+
+        // Delete Savings along with its transfer transaction -> reverts +200 back to Checking (550 + 200 = 750)
+        QVERIFY(accounts.deleteAccount(QStringLiteral("Savings"), QString(), true));
+        txs.refresh();
+        QCOMPARE(accounts.rowCount(), 1);
+        QCOMPARE(txs.rowCount(), 1);
+        QCOMPARE(accounts.totalNetWorth(), 750.0);
     }
 };
 

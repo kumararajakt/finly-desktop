@@ -11,7 +11,22 @@ Kirigami.ApplicationWindow {
     property string activeFilter: "all"
     property string pendingDeleteAccountId: ""
     property string pendingDeleteAccountName: ""
+    property int pendingDeleteAccountTxCount: 0
+    property var pendingDeleteOtherAccounts: []
+    property string deleteAccountAction: "reassign"
     readonly property bool isWidescreen: root.width >= Kirigami.Units.gridUnit * 45
+
+    function openDeleteAccountPrompt(accountId, accountName) {
+        root.pendingDeleteAccountId = accountId;
+        root.pendingDeleteAccountName = accountName;
+        root.pendingDeleteAccountTxCount = Accounts.transactionCountForAccount(accountName);
+        var others = Accounts.accountNames().filter(function(n) { return n !== accountName; });
+        root.pendingDeleteOtherAccounts = others;
+        root.deleteAccountAction = others.length > 0 ? "reassign" : "delete_txs";
+        deleteAccountReassignCombo.model = others;
+        deleteAccountReassignCombo.currentIndex = 0;
+        deleteAccountPrompt.open();
+    }
 
     title: SettingsMgr.userName.length > 0 ? i18n("%1's Finly", SettingsMgr.userName) : i18n("Finly")
     width: SettingsMgr.windowWidth
@@ -143,11 +158,7 @@ Kirigami.ApplicationWindow {
             accountDialog.editingAccount = accountData;
             accountDialog.open();
         }
-        onRequestDeleteAccount: (accountId, accountName) => {
-            root.pendingDeleteAccountId = accountId;
-            root.pendingDeleteAccountName = accountName;
-            deleteAccountPrompt.open();
-        }
+        onRequestDeleteAccount: (accountId, accountName) => root.openDeleteAccountPrompt(accountId, accountName)
     }
 
     AskFinlyDrawer {
@@ -208,15 +219,72 @@ Kirigami.ApplicationWindow {
     SettingsDialog { id: settingsDialog }
     ImportCsvDialog { id: importCsvDialog }
 
-    Kirigami.PromptDialog {
+    Kirigami.Dialog {
         id: deleteAccountPrompt
         title: i18n("Delete Account")
-        subtitle: i18n("Are you sure you want to delete \"%1\"?", root.pendingDeleteAccountName)
+        preferredWidth: 440
+        padding: Kirigami.Units.largeSpacing
         standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+
+        ColumnLayout {
+            spacing: Kirigami.Units.mediumSpacing
+
+            Kirigami.InlineMessage {
+                visible: root.pendingDeleteAccountTxCount > 0
+                Layout.fillWidth: true
+                type: Kirigami.MessageType.Warning
+                text: i18n("%1 transaction(s) reference \"%2\". Choose what to do with them:",
+                           root.pendingDeleteAccountTxCount,
+                           root.pendingDeleteAccountName)
+            }
+
+            Controls.Label {
+                visible: root.pendingDeleteAccountTxCount === 0
+                Layout.fillWidth: true
+                text: i18n("Are you sure you want to delete \"%1\"?", root.pendingDeleteAccountName)
+                wrapMode: Text.WordWrap
+            }
+
+            ColumnLayout {
+                visible: root.pendingDeleteAccountTxCount > 0
+                Layout.fillWidth: true
+                spacing: Kirigami.Units.smallSpacing
+
+                Controls.RadioButton {
+                    visible: root.pendingDeleteOtherAccounts.length > 0
+                    text: i18n("Move transactions & balance to another account")
+                    checked: root.deleteAccountAction === "reassign"
+                    onClicked: root.deleteAccountAction = "reassign"
+                }
+
+                FinlyComboBox {
+                    id: deleteAccountReassignCombo
+                    visible: root.pendingDeleteOtherAccounts.length > 0 && root.deleteAccountAction === "reassign"
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 24
+                }
+
+                Controls.RadioButton {
+                    text: i18n("Delete account and all its transactions")
+                    checked: root.deleteAccountAction === "delete_txs"
+                    onClicked: root.deleteAccountAction = "delete_txs"
+                }
+            }
+        }
+
         onAccepted: {
-            Accounts.deleteAccount(root.pendingDeleteAccountId);
-            if (root.activeFilter === "account:" + root.pendingDeleteAccountName) {
-                root.navigateToTransactions("all");
+            var reassignTo = (root.pendingDeleteAccountTxCount > 0 && root.deleteAccountAction === "reassign" && root.pendingDeleteOtherAccounts.length > 0)
+                ? deleteAccountReassignCombo.currentText
+                : "";
+            var deleteTxs = (root.pendingDeleteAccountTxCount > 0 && root.deleteAccountAction === "delete_txs");
+            if (Accounts.deleteAccount(root.pendingDeleteAccountId, reassignTo, deleteTxs)) {
+                Transactions.refresh();
+                if (root.activeFilter === "account:" + root.pendingDeleteAccountName) {
+                    root.navigateToTransactions(reassignTo.length > 0 ? ("account:" + reassignTo) : "all");
+                }
+                if (TransactionFilter.filterAccount === root.pendingDeleteAccountName) {
+                    TransactionFilter.filterAccount = reassignTo;
+                }
             }
         }
     }
@@ -236,11 +304,7 @@ Kirigami.ApplicationWindow {
                 accountDialog.editingAccount = accountData;
                 accountDialog.open();
             }
-            onRequestDeleteAccount: (accountId, accountName) => {
-                root.pendingDeleteAccountId = accountId;
-                root.pendingDeleteAccountName = accountName;
-                deleteAccountPrompt.open();
-            }
+            onRequestDeleteAccount: (accountId, accountName) => root.openDeleteAccountPrompt(accountId, accountName)
         }
     }
 

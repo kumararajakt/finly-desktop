@@ -22,7 +22,7 @@ AppDialog {
         } else {
             amountField.text = ""
         }
-        dateField.text = Qt.formatDate(new Date(), "yyyy-MM-dd")
+        dateField.selectedDate = Qt.formatDate(new Date(), "yyyy-MM-dd")
         notesField.text = ""
         amountField.forceActiveFocus()
     }
@@ -35,7 +35,7 @@ AppDialog {
             targetLoan.id,
             amt,
             accountCombo.currentText,
-            dateField.text.trim(),
+            dateField.selectedDate.trim(),
             notesField.text.trim()
         )
     }
@@ -84,10 +84,11 @@ AppDialog {
             }
 
             Label { text: qsTr("Date:") }
-            TextField {
+            AppDatePicker {
                 id: dateField
                 Layout.fillWidth: true
-                placeholderText: "YYYY-MM-DD"
+                placeholderText: qsTr("Select date")
+                onDateSelected: (isoDate) => selectedDate = isoDate
             }
 
             Label { text: qsTr("Notes:") }

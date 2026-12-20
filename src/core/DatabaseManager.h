@@ -36,7 +36,8 @@ public:
     QVector<Account> getAccounts();
     std::optional<Account> addAccount(const QString &name, const QString &type, double balance);
     bool updateAccount(const QString &id, const QString &name, const QString &type, double balance);
-    bool deleteAccount(const QString &idOrName);
+    int countTransactionsForAccount(const QString &accountName);
+    bool deleteAccount(const QString &idOrName, const QString &reassignToAccount = QString(), bool deleteTransactions = false);
 
     // Settings (Key-Value JSON store)
     std::optional<QString> getSetting(const QString &key);

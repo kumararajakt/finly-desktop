@@ -74,7 +74,8 @@ public:
     Q_INVOKABLE QString toggleFlagTransaction(const QString &id);
     Q_INVOKABLE int importTransactions(const QVariantList &txList);
     Q_INVOKABLE QVariantList categoryBreakdown() const;
-    Q_INVOKABLE double spentForCategory(const QString &category) const;
+    Q_INVOKABLE double spentForCategory(const QString &category, const QString &period = QStringLiteral("monthly")) const;
+    Q_INVOKABLE bool isDuplicateTransaction(const QString &date, double amount, const QString &payee, const QString &account) const;
 
     QString dashboardDatePreset() const;
     void setDashboardDatePreset(const QString &preset);

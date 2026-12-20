@@ -18,8 +18,8 @@ AppDialog {
         amountField.text = ""
         accountCombo.model = Accounts.accountNames()
         accountCombo.currentIndex = 0
-        startDateField.text = Qt.formatDate(new Date(), "yyyy-MM-dd")
-        dueDateField.text = ""
+        startDateField.selectedDate = Qt.formatDate(new Date(), "yyyy-MM-dd")
+        dueDateField.selectedDate = ""
         notesField.text = ""
         contactField.forceActiveFocus()
     }
@@ -33,8 +33,8 @@ AppDialog {
             loanType,
             amt,
             accountCombo.currentText,
-            startDateField.text.trim(),
-            dueDateField.text.trim(),
+            startDateField.selectedDate.trim(),
+            dueDateField.selectedDate.trim(),
             notesField.text.trim()
         )
     }
@@ -88,17 +88,19 @@ AppDialog {
             }
 
             Label { text: qsTr("Start Date:") }
-            TextField {
+            AppDatePicker {
                 id: startDateField
                 Layout.fillWidth: true
-                placeholderText: "YYYY-MM-DD"
+                placeholderText: qsTr("Select start date")
+                onDateSelected: (isoDate) => selectedDate = isoDate
             }
 
             Label { text: qsTr("Due Date (Optional):") }
-            TextField {
+            AppDatePicker {
                 id: dueDateField
                 Layout.fillWidth: true
-                placeholderText: "YYYY-MM-DD"
+                placeholderText: qsTr("Select due date")
+                onDateSelected: (isoDate) => selectedDate = isoDate
             }
 
             Label { text: qsTr("Notes:") }

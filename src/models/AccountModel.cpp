@@ -122,12 +122,20 @@ bool AccountModel::updateAccount(const QString &id, const QString &name, const Q
     return false;
 }
 
-bool AccountModel::deleteAccount(const QString &idOrName)
+int AccountModel::transactionCountForAccount(const QString &accountName) const
+{
+    if (!m_db) {
+        return 0;
+    }
+    return m_db->countTransactionsForAccount(accountName);
+}
+
+bool AccountModel::deleteAccount(const QString &idOrName, const QString &reassignToAccount, bool deleteTransactions)
 {
     if (!m_db) {
         return false;
     }
-    if (m_db->deleteAccount(idOrName)) {
+    if (m_db->deleteAccount(idOrName, reassignToAccount, deleteTransactions)) {
         refresh();
         return true;
     }

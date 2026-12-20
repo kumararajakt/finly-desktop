@@ -19,6 +19,7 @@ Dialog {
     property string amountMode: "single"
 
     property var mappedRows: []
+    property int duplicateCount: 0
     property string previewSearch: ""
     property string previewFilter: "all"
 
@@ -112,6 +113,7 @@ Dialog {
 
     function buildPreviewRows() {
         var out = []
+        var dupCount = 0
         var dCol = dateColCombo.currentText
         var pCol = payeeColCombo.currentText
         var nCol = notesColCombo.currentText
@@ -145,11 +147,15 @@ Dialog {
             var cat = categorySource === "column"
                 ? (String(r[categoryColCombo.currentText] || "").trim() || CsvSvc.guessCategory(payee, notes))
                 : CsvSvc.guessCategory(payee, notes)
+            var normDate = CsvSvc.normalizeDate(String(r[dCol] || ""), dateFormatCombo.currentValue)
+            var isDup = Transactions.isDuplicateTransaction(normDate, amt, payee, acc)
+            if (isDup) ++dupCount
 
             out.push({
                 id: "imp-" + i,
-                selected: amt !== 0,
-                date: CsvSvc.normalizeDate(String(r[dCol] || ""), dateFormatCombo.currentValue),
+                selected: amt !== 0 && !isDup,
+                duplicate: isDup,
+                date: normDate,
                 payee: payee,
                 category: cat,
                 categoryColor: Categories.colorForCategory(cat),
@@ -161,6 +167,7 @@ Dialog {
                 notes: notes
             })
         }
+        duplicateCount = dupCount
         mappedRows = out
         step = 1
     }
@@ -557,6 +564,13 @@ Dialog {
                 }
             }
 
+            AppInlineMessage {
+                visible: dialog.duplicateCount > 0
+                Layout.fillWidth: true
+                type: AppInlineMessage.Warning
+                text: qsTr("%1 possible duplicate transaction(s) detected and unchecked. You can still re-check any row to import it.").arg(dialog.duplicateCount)
+            }
+
             ScrollView {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -584,6 +598,13 @@ Dialog {
                         }
                         Label { text: modelData.date; Layout.preferredWidth: 85; font.pixelSize: 11 }
                         Label { text: modelData.payee; Layout.fillWidth: true; elide: Text.ElideRight }
+                        Label {
+                            visible: !!modelData.duplicate
+                            text: qsTr("DUP")
+                            font.pixelSize: 10
+                            font.bold: true
+                            color: FinlyTheme.neutralTextColor
+                        }
                         Label { text: modelData.account; Layout.preferredWidth: 100; font.pixelSize: 11; opacity: 0.75; elide: Text.ElideRight }
                         AppComboBox {
                             id: rowCatCombo

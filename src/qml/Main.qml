@@ -13,6 +13,9 @@ ApplicationWindow {
     property string activeFilter: "all"
     property string pendingDeleteAccountId: ""
     property string pendingDeleteAccountName: ""
+    property int pendingDeleteAccountTxCount: 0
+    property var pendingDeleteOtherAccounts: []
+    property string deleteAccountAction: "reassign" // "reassign" | "delete_txs"
     readonly property bool isWidescreen: root.width >= FinlyTheme.gridUnit * 45
 
     title: SettingsMgr.userName.length > 0 ? qsTr("%1's Finly").arg(SettingsMgr.userName) : qsTr("Finly")
@@ -21,6 +24,36 @@ ApplicationWindow {
     minimumWidth: 360
     minimumHeight: 600
     visible: true
+    color: FinlyTheme.backgroundColor
+
+    palette.window: FinlyTheme.backgroundColor
+    palette.windowText: FinlyTheme.textColor
+    palette.base: FinlyTheme.cardColor
+    palette.alternateBase: FinlyTheme.backgroundColor
+    palette.text: FinlyTheme.textColor
+    palette.button: FinlyTheme.buttonColor
+    palette.buttonText: FinlyTheme.textColor
+    palette.placeholderText: FinlyTheme.disabledTextColor
+    palette.highlight: FinlyTheme.highlightColor
+    palette.highlightedText: FinlyTheme.highlightedTextColor
+
+    Binding {
+        target: FinlyTheme
+        property: "mode"
+        value: SettingsMgr.theme
+    }
+
+    function openDeleteAccountPrompt(accountId, accountName) {
+        root.pendingDeleteAccountId = accountId
+        root.pendingDeleteAccountName = accountName
+        root.pendingDeleteAccountTxCount = Accounts.transactionCountForAccount(accountName)
+        var others = Accounts.accountNames().filter(function(n) { return n !== accountName })
+        root.pendingDeleteOtherAccounts = others
+        root.deleteAccountAction = others.length > 0 ? "reassign" : "delete_txs"
+        deleteAccountReassignCombo.model = others
+        deleteAccountReassignCombo.currentIndex = 0
+        deleteAccountPrompt.open()
+    }
 
     Timer {
         id: saveGeometryTimer
@@ -175,11 +208,7 @@ ApplicationWindow {
                     accountDialog.editingAccount = accountData
                     accountDialog.open()
                 }
-                onRequestDeleteAccount: (accountId, accountName) => {
-                    root.pendingDeleteAccountId = accountId
-                    root.pendingDeleteAccountName = accountName
-                    deleteAccountPrompt.open()
-                }
+                onRequestDeleteAccount: (accountId, accountName) => root.openDeleteAccountPrompt(accountId, accountName)
             }
 
             Rectangle {
@@ -232,11 +261,7 @@ ApplicationWindow {
                 accountDialog.editingAccount = accountData
                 accountDialog.open()
             }
-            onRequestDeleteAccount: (accountId, accountName) => {
-                root.pendingDeleteAccountId = accountId
-                root.pendingDeleteAccountName = accountName
-                deleteAccountPrompt.open()
-            }
+            onRequestDeleteAccount: (accountId, accountName) => root.openDeleteAccountPrompt(accountId, accountName)
         }
     }
 
@@ -325,21 +350,66 @@ ApplicationWindow {
     AppDialog {
         id: deleteAccountPrompt
         title: qsTr("Delete Account")
-        preferredWidth: 380
+        preferredWidth: 440
         standardButtons: Dialog.Ok | Dialog.Cancel
 
         bodyContent: [
+            AppInlineMessage {
+                visible: root.pendingDeleteAccountTxCount > 0
+                Layout.fillWidth: true
+                type: AppInlineMessage.Warning
+                text: qsTr("%1 transaction(s) reference \"%2\". Choose what to do with them:")
+                    .arg(root.pendingDeleteAccountTxCount)
+                    .arg(root.pendingDeleteAccountName)
+            },
+
             Label {
+                visible: root.pendingDeleteAccountTxCount === 0
                 Layout.fillWidth: true
                 text: qsTr("Are you sure you want to delete \"%1\"?").arg(root.pendingDeleteAccountName)
                 wrapMode: Text.WordWrap
+            },
+
+            ColumnLayout {
+                visible: root.pendingDeleteAccountTxCount > 0
+                Layout.fillWidth: true
+                spacing: FinlyTheme.smallSpacing
+
+                RadioButton {
+                    visible: root.pendingDeleteOtherAccounts.length > 0
+                    text: qsTr("Move transactions & balance to another account")
+                    checked: root.deleteAccountAction === "reassign"
+                    onClicked: root.deleteAccountAction = "reassign"
+                }
+
+                AppComboBox {
+                    id: deleteAccountReassignCombo
+                    visible: root.pendingDeleteOtherAccounts.length > 0 && root.deleteAccountAction === "reassign"
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 24
+                }
+
+                RadioButton {
+                    text: qsTr("Delete account and all its transactions")
+                    checked: root.deleteAccountAction === "delete_txs"
+                    onClicked: root.deleteAccountAction = "delete_txs"
+                }
             }
         ]
 
         onAccepted: {
-            Accounts.deleteAccount(root.pendingDeleteAccountId)
-            if (root.activeFilter === "account:" + root.pendingDeleteAccountName) {
-                root.navigateToTransactions("all")
+            var reassignTo = (root.pendingDeleteAccountTxCount > 0 && root.deleteAccountAction === "reassign" && root.pendingDeleteOtherAccounts.length > 0)
+                ? deleteAccountReassignCombo.currentText
+                : ""
+            var deleteTxs = (root.pendingDeleteAccountTxCount > 0 && root.deleteAccountAction === "delete_txs")
+            if (Accounts.deleteAccount(root.pendingDeleteAccountId, reassignTo, deleteTxs)) {
+                Transactions.refresh()
+                if (root.activeFilter === "account:" + root.pendingDeleteAccountName) {
+                    root.navigateToTransactions(reassignTo.length > 0 ? ("account:" + reassignTo) : "all")
+                }
+                if (TransactionFilter.filterAccount === root.pendingDeleteAccountName) {
+                    TransactionFilter.filterAccount = reassignTo
+                }
             }
         }
     }
@@ -359,11 +429,7 @@ ApplicationWindow {
                 accountDialog.editingAccount = accountData
                 accountDialog.open()
             }
-            onRequestDeleteAccount: (accountId, accountName) => {
-                root.pendingDeleteAccountId = accountId
-                root.pendingDeleteAccountName = accountName
-                deleteAccountPrompt.open()
-            }
+            onRequestDeleteAccount: (accountId, accountName) => root.openDeleteAccountPrompt(accountId, accountName)
         }
     }
 

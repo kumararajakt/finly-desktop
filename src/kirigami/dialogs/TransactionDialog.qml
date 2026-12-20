@@ -29,7 +29,7 @@ Kirigami.Dialog {
             loanDirection = editingTransaction.amount < 0 ? "lent" : "received";
             amountField.text = String(Math.abs(editingTransaction.amount));
             payeeField.text = editingTransaction.payee || "";
-            dateField.text = editingTransaction.date || Qt.formatDate(new Date(), "yyyy-MM-dd");
+            dateField.selectedDate = editingTransaction.date || Qt.formatDate(new Date(), "yyyy-MM-dd");
             notesArea.text = editingTransaction.notes || "";
             pendingCheck.checked = (editingTransaction.status === "pending");
 
@@ -44,7 +44,7 @@ Kirigami.Dialog {
             loanDirection = "lent";
             amountField.text = "";
             payeeField.text = "";
-            dateField.text = Qt.formatDate(new Date(), "yyyy-MM-dd");
+            dateField.selectedDate = Qt.formatDate(new Date(), "yyyy-MM-dd");
             notesArea.text = "";
             pendingCheck.checked = false;
             accountCombo.currentIndex = 0;
@@ -84,7 +84,7 @@ Kirigami.Dialog {
                     lType,
                     amt,
                     accName,
-                    dateField.text.trim(),
+                    dateField.selectedDate.trim(),
                     notesArea.text.trim()
                 );
             } else {
@@ -93,7 +93,7 @@ Kirigami.Dialog {
                     lType,
                     amt,
                     accName,
-                    dateField.text.trim(),
+                    dateField.selectedDate.trim(),
                     "",
                     notesArea.text.trim()
                 );
@@ -103,7 +103,7 @@ Kirigami.Dialog {
 
         var payload = {
             id: isEditing ? editingTransaction.id : "",
-            date: dateField.text.trim(),
+            date: dateField.selectedDate.trim(),
             payee: payeeText,
             category: catName,
             categoryColor: Categories.colorForCategory(catName),
@@ -155,7 +155,7 @@ Kirigami.Dialog {
                 if (txData.type) dialog.activeTab = txData.type;
                 if (txData.amount !== undefined) amountField.text = String(Math.abs(txData.amount));
                 if (txData.payee) payeeField.text = txData.payee;
-                if (txData.date) dateField.text = txData.date;
+                if (txData.date) dateField.selectedDate = txData.date;
                 if (txData.notes) notesArea.text = txData.notes;
                 if (txData.category) {
                     var cIdx = Categories.categoryNames().indexOf(txData.category);
@@ -254,11 +254,12 @@ Kirigami.Dialog {
                 Layout.fillWidth: true
             }
 
-            Controls.TextField {
+            FinlyDatePicker {
                 id: dateField
                 Kirigami.FormData.label: i18n("Date:")
                 Layout.fillWidth: true
-                placeholderText: "YYYY-MM-DD"
+                placeholderText: i18n("Select date")
+                onDateSelected: (isoDate) => selectedDate = isoDate
             }
 
             Controls.TextArea {

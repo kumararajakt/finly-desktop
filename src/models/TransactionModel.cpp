@@ -285,16 +285,39 @@ QVariantList TransactionModel::categoryBreakdown() const
     return result;
 }
 
-double TransactionModel::spentForCategory(const QString &category) const
+double TransactionModel::spentForCategory(const QString &category, const QString &period) const
 {
     double sum = 0.0;
     const QString norm = category.trimmed().toLower();
+    const QString preset = (period == QStringLiteral("yearly"))
+        ? QStringLiteral("this_year")
+        : ((period == QStringLiteral("all")) ? QStringLiteral("all") : QStringLiteral("this_month"));
+
     for (const auto &t : m_transactions) {
-        if (t.category.trimmed().toLower() == norm && t.amount < 0.0 && t.type != QStringLiteral("transfer")) {
+        if (t.category.trimmed().toLower() == norm
+            && t.amount < 0.0
+            && t.type != QStringLiteral("transfer")
+            && matchesDateFilter(t.date, preset, QString(), QString())) {
             sum += std::abs(t.amount);
         }
     }
     return sum;
+}
+
+bool TransactionModel::isDuplicateTransaction(const QString &date, double amount, const QString &payee, const QString &account) const
+{
+    const QString normDate = date.trimmed();
+    const QString normPayee = payee.trimmed().toLower();
+    const QString normAcc = account.trimmed().toLower();
+    for (const auto &t : m_transactions) {
+        if (t.date == normDate
+            && std::abs(t.amount - amount) < 0.005
+            && t.payee.trimmed().toLower() == normPayee
+            && t.account.trimmed().toLower() == normAcc) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool TransactionModel::matchesDateFilter(const QString &dateStr, const QString &preset,

@@ -21,6 +21,7 @@ Kirigami.Dialog {
 
     // Preview State
     property var mappedRows: []
+    property int duplicateCount: 0
     property string previewSearch: ""
     property string previewFilter: "all"     // "all" | "expense" | "income"
 
@@ -113,6 +114,7 @@ Kirigami.Dialog {
 
     function buildPreviewRows() {
         var out = [];
+        var dupCount = 0;
         var dCol = dateColCombo.currentText;
         var pCol = payeeColCombo.currentText;
         var nCol = notesColCombo.currentText;
@@ -146,11 +148,15 @@ Kirigami.Dialog {
             var cat = categorySource === "column"
                 ? (String(r[categoryColCombo.currentText] || "").trim() || CsvSvc.guessCategory(payee, notes))
                 : CsvSvc.guessCategory(payee, notes);
+            var normDate = CsvSvc.normalizeDate(String(r[dCol] || ""), dateFormatCombo.currentValue);
+            var isDup = Transactions.isDuplicateTransaction(normDate, amt, payee, acc);
+            if (isDup) ++dupCount;
 
             out.push({
                 id: "imp-" + i,
-                selected: amt !== 0,
-                date: CsvSvc.normalizeDate(String(r[dCol] || ""), dateFormatCombo.currentValue),
+                selected: amt !== 0 && !isDup,
+                duplicate: isDup,
+                date: normDate,
                 payee: payee,
                 category: cat,
                 categoryColor: Categories.colorForCategory(cat),
@@ -162,6 +168,7 @@ Kirigami.Dialog {
                 notes: notes
             });
         }
+        duplicateCount = dupCount;
         mappedRows = out;
         step = 1;
     }
@@ -547,6 +554,13 @@ Kirigami.Dialog {
                 }
             }
 
+            Kirigami.InlineMessage {
+                visible: dialog.duplicateCount > 0
+                Layout.fillWidth: true
+                type: Kirigami.MessageType.Warning
+                text: i18n("%1 possible duplicate transaction(s) detected and unchecked. You can still re-check any row to import it.", dialog.duplicateCount)
+            }
+
             Controls.ScrollView {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -574,6 +588,13 @@ Kirigami.Dialog {
                         }
                         Controls.Label { text: modelData.date; Layout.preferredWidth: 85; font.pixelSize: 11 }
                         Controls.Label { text: modelData.payee; Layout.fillWidth: true; elide: Text.ElideRight }
+                        Controls.Label {
+                            visible: !!modelData.duplicate
+                            text: i18n("DUP")
+                            font.pixelSize: 10
+                            font.bold: true
+                            color: Kirigami.Theme.neutralTextColor
+                        }
                         Controls.Label { text: modelData.account; Layout.preferredWidth: 100; font.pixelSize: 11; opacity: 0.75; elide: Text.ElideRight }
                         FinlyComboBox {
                             Layout.preferredWidth: 130

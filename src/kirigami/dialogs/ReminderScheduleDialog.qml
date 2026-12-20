@@ -220,11 +220,12 @@ Kirigami.Dialog {
                 onTextChanged: dialog.timeStr = text
             }
 
-            Controls.TextField {
+            FinlyDatePicker {
                 Kirigami.FormData.label: i18n("Starts")
-                text: dialog.startsStr
-                placeholderText: "YYYY-MM-DD"
-                onTextChanged: dialog.startsStr = text
+                Layout.fillWidth: true
+                selectedDate: dialog.startsStr
+                placeholderText: i18n("Select start date")
+                onDateSelected: (isoDate) => dialog.startsStr = isoDate
             }
         }
 
@@ -247,11 +248,11 @@ Kirigami.Dialog {
                     checked: dialog.endsMode === "on"
                     onClicked: dialog.endsMode = "on"
                 }
-                Controls.TextField {
+                FinlyDatePicker {
                     enabled: dialog.endsMode === "on"
-                    text: dialog.endsDateStr
-                    placeholderText: "YYYY-MM-DD"
-                    onTextChanged: dialog.endsDateStr = text
+                    selectedDate: dialog.endsDateStr
+                    placeholderText: i18n("Select end date")
+                    onDateSelected: (isoDate) => dialog.endsDateStr = isoDate
                 }
             }
 

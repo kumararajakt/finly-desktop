@@ -9,6 +9,7 @@
 #include <QLibraryInfo>
 #include <QQmlApplicationEngine>
 #include <QQuickStyle>
+#include <QStyleHints>
 #include <QUrl>
 #include <QtQml>
 
@@ -154,6 +155,21 @@ int main(int argc, char *argv[])
 
     Finly::SettingsManager settingsMgr(&db);
     settingsMgr.load();
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+    auto applyColorScheme = [&settingsMgr]() {
+        const QString mode = settingsMgr.theme();
+        if (mode == QStringLiteral("dark")) {
+            QGuiApplication::styleHints()->setColorScheme(Qt::ColorScheme::Dark);
+        } else if (mode == QStringLiteral("light")) {
+            QGuiApplication::styleHints()->setColorScheme(Qt::ColorScheme::Light);
+        } else {
+            QGuiApplication::styleHints()->setColorScheme(Qt::ColorScheme::Unknown);
+        }
+    };
+    applyColorScheme();
+    QObject::connect(&settingsMgr, &Finly::SettingsManager::themeChanged, &app, applyColorScheme);
+#endif
 
     Finly::AccountModel accountModel(&db);
     accountModel.refresh();

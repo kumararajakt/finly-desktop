@@ -19,8 +19,8 @@ Kirigami.Dialog {
         amountField.text = "";
         accountCombo.model = Accounts.accountNames();
         accountCombo.currentIndex = 0;
-        startDateField.text = Qt.formatDate(new Date(), "yyyy-MM-dd");
-        dueDateField.text = "";
+        startDateField.selectedDate = Qt.formatDate(new Date(), "yyyy-MM-dd");
+        dueDateField.selectedDate = "";
         notesField.text = "";
         contactField.forceActiveFocus();
     }
@@ -34,8 +34,8 @@ Kirigami.Dialog {
             loanType,
             amt,
             accountCombo.currentText,
-            startDateField.text.trim(),
-            dueDateField.text.trim(),
+            startDateField.selectedDate.trim(),
+            dueDateField.selectedDate.trim(),
             notesField.text.trim()
         );
     }
@@ -88,18 +88,20 @@ Kirigami.Dialog {
                 Layout.fillWidth: true
             }
 
-            Controls.TextField {
+            FinlyDatePicker {
                 id: startDateField
                 Kirigami.FormData.label: i18n("Start Date:")
                 Layout.fillWidth: true
-                placeholderText: "YYYY-MM-DD"
+                placeholderText: i18n("Select start date")
+                onDateSelected: (isoDate) => selectedDate = isoDate
             }
 
-            Controls.TextField {
+            FinlyDatePicker {
                 id: dueDateField
                 Kirigami.FormData.label: i18n("Due Date (Optional):")
                 Layout.fillWidth: true
-                placeholderText: "YYYY-MM-DD"
+                placeholderText: i18n("Select due date")
+                onDateSelected: (isoDate) => selectedDate = isoDate
             }
 
             Controls.TextField {

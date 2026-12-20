@@ -591,19 +591,146 @@ bool DatabaseManager::updateAccount(const QString &id, const QString &name, cons
     return true;
 }
 
-bool DatabaseManager::deleteAccount(const QString &idOrName)
+int DatabaseManager::countTransactionsForAccount(const QString &accountName)
 {
+    const QString trimmed = accountName.trimmed();
+    if (trimmed.isEmpty()) {
+        return 0;
+    }
     QMutexLocker locker(&m_mutex);
     QSqlDatabase db = QSqlDatabase::database(m_connectionName);
     QSqlQuery q(db);
-    q.prepare(QStringLiteral("DELETE FROM accounts WHERE id = ? OR name = ?"));
-    q.addBindValue(idOrName);
-    q.addBindValue(idOrName);
-    if (!q.exec()) {
-        m_lastError = q.lastError().text();
+    q.prepare(QStringLiteral("SELECT COUNT(*) FROM transactions WHERE account = ? OR to_account = ?"));
+    q.addBindValue(trimmed);
+    q.addBindValue(trimmed);
+    if (q.exec() && q.next()) {
+        return q.value(0).toInt();
+    }
+    return 0;
+}
+
+bool DatabaseManager::deleteAccount(const QString &idOrName, const QString &reassignToAccount, bool deleteTransactions)
+{
+    QMutexLocker locker(&m_mutex);
+    QSqlDatabase db = QSqlDatabase::database(m_connectionName);
+
+    QSqlQuery lookup(db);
+    lookup.prepare(QStringLiteral("SELECT id, name, balance FROM accounts WHERE id = ? OR name = ?"));
+    lookup.addBindValue(idOrName);
+    lookup.addBindValue(idOrName);
+    if (!lookup.exec() || !lookup.next()) {
+        m_lastError = lookup.lastError().text();
         return false;
     }
-    return q.numRowsAffected() > 0;
+    const QString accId = lookup.value(0).toString();
+    const QString accName = lookup.value(1).toString();
+    const double accBalance = lookup.value(2).toDouble();
+    const QString targetAcc = reassignToAccount.trimmed();
+
+    if (!db.transaction()) {
+        m_lastError = db.lastError().text();
+        return false;
+    }
+
+    if (!targetAcc.isEmpty() && targetAcc != accName) {
+        QSqlQuery updAcc(db);
+        updAcc.prepare(QStringLiteral("UPDATE transactions SET account = ? WHERE account = ?"));
+        updAcc.addBindValue(targetAcc);
+        updAcc.addBindValue(accName);
+        if (!updAcc.exec()) {
+            m_lastError = updAcc.lastError().text();
+            db.rollback();
+            return false;
+        }
+
+        QSqlQuery updToAcc(db);
+        updToAcc.prepare(QStringLiteral("UPDATE transactions SET to_account = ? WHERE to_account = ?"));
+        updToAcc.addBindValue(targetAcc);
+        updToAcc.addBindValue(accName);
+        if (!updToAcc.exec()) {
+            m_lastError = updToAcc.lastError().text();
+            db.rollback();
+            return false;
+        }
+
+        QSqlQuery mergeBal(db);
+        mergeBal.prepare(QStringLiteral("UPDATE accounts SET balance = balance + ? WHERE name = ?"));
+        mergeBal.addBindValue(accBalance);
+        mergeBal.addBindValue(targetAcc);
+        if (!mergeBal.exec()) {
+            m_lastError = mergeBal.lastError().text();
+            db.rollback();
+            return false;
+        }
+    } else if (deleteTransactions) {
+        // Revert transfer effects on OTHER accounts before deleting transactions
+        QSqlQuery txSelect(db);
+        txSelect.prepare(QStringLiteral(
+            "SELECT account, to_account, amount, tx_type FROM transactions WHERE account = ? OR to_account = ?"));
+        txSelect.addBindValue(accName);
+        txSelect.addBindValue(accName);
+        if (!txSelect.exec()) {
+            m_lastError = txSelect.lastError().text();
+            db.rollback();
+            return false;
+        }
+        while (txSelect.next()) {
+            const QString fromAcc = txSelect.value(0).toString();
+            const QString toAcc = txSelect.value(1).toString();
+            const double amt = txSelect.value(2).toDouble();
+            const QString txType = txSelect.value(3).toString();
+            if (txType == QStringLiteral("transfer") && !toAcc.isEmpty()) {
+                const double absAmt = std::abs(amt);
+                if (fromAcc == accName && toAcc != accName) {
+                    QSqlQuery rev(db);
+                    rev.prepare(QStringLiteral("UPDATE accounts SET balance = balance - ? WHERE name = ?"));
+                    rev.addBindValue(absAmt);
+                    rev.addBindValue(toAcc);
+                    if (!rev.exec()) {
+                        m_lastError = rev.lastError().text();
+                        db.rollback();
+                        return false;
+                    }
+                } else if (toAcc == accName && fromAcc != accName) {
+                    QSqlQuery rev(db);
+                    rev.prepare(QStringLiteral("UPDATE accounts SET balance = balance + ? WHERE name = ?"));
+                    rev.addBindValue(absAmt);
+                    rev.addBindValue(fromAcc);
+                    if (!rev.exec()) {
+                        m_lastError = rev.lastError().text();
+                        db.rollback();
+                        return false;
+                    }
+                }
+            }
+        }
+
+        QSqlQuery delTx(db);
+        delTx.prepare(QStringLiteral("DELETE FROM transactions WHERE account = ? OR to_account = ?"));
+        delTx.addBindValue(accName);
+        delTx.addBindValue(accName);
+        if (!delTx.exec()) {
+            m_lastError = delTx.lastError().text();
+            db.rollback();
+            return false;
+        }
+    }
+
+    QSqlQuery q(db);
+    q.prepare(QStringLiteral("DELETE FROM accounts WHERE id = ?"));
+    q.addBindValue(accId);
+    if (!q.exec() || q.numRowsAffected() <= 0) {
+        m_lastError = q.lastError().text();
+        db.rollback();
+        return false;
+    }
+
+    if (!db.commit()) {
+        m_lastError = db.lastError().text();
+        db.rollback();
+        return false;
+    }
+    return true;
 }
 
 std::optional<QString> DatabaseManager::getSetting(const QString &key)

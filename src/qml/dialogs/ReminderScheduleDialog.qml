@@ -222,11 +222,11 @@ AppDialog {
             }
 
             Label { text: qsTr("Starts") }
-            TextField {
+            AppDatePicker {
                 Layout.fillWidth: true
-                text: dialog.startsStr
-                placeholderText: "YYYY-MM-DD"
-                onTextChanged: dialog.startsStr = text
+                selectedDate: dialog.startsStr
+                placeholderText: qsTr("Select start date")
+                onDateSelected: (isoDate) => dialog.startsStr = isoDate
             }
         },
 
@@ -249,11 +249,11 @@ AppDialog {
                     checked: dialog.endsMode === "on"
                     onClicked: dialog.endsMode = "on"
                 }
-                TextField {
+                AppDatePicker {
                     enabled: dialog.endsMode === "on"
-                    text: dialog.endsDateStr
-                    placeholderText: "YYYY-MM-DD"
-                    onTextChanged: dialog.endsDateStr = text
+                    selectedDate: dialog.endsDateStr
+                    placeholderText: qsTr("Select end date")
+                    onDateSelected: (isoDate) => dialog.endsDateStr = isoDate
                 }
             }
 

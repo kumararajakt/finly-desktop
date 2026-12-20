@@ -37,7 +37,8 @@ public:
     Q_INVOKABLE void refresh();
     Q_INVOKABLE bool addAccount(const QString &name, const QString &type, double balance);
     Q_INVOKABLE bool updateAccount(const QString &id, const QString &name, const QString &type, double balance);
-    Q_INVOKABLE bool deleteAccount(const QString &idOrName);
+    Q_INVOKABLE int transactionCountForAccount(const QString &accountName) const;
+    Q_INVOKABLE bool deleteAccount(const QString &idOrName, const QString &reassignToAccount = QString(), bool deleteTransactions = false);
     Q_INVOKABLE QStringList accountNames() const;
 
 Q_SIGNALS:
