@@ -1,6 +1,7 @@
 qt_add_executable(finly
     main.cpp
     core/DatabaseManager.cpp
+    core/SecretStore.cpp
     core/SettingsManager.cpp
     models/AccountModel.cpp
     models/TransactionModel.cpp
@@ -178,6 +179,10 @@ endif()
 
 if(NOT ANDROID)
     target_link_libraries(finly PRIVATE Qt6::Widgets)
+    if(LIBSECRET_FOUND)
+        target_compile_definitions(finly PRIVATE HAVE_LIBSECRET)
+        target_link_libraries(finly PRIVATE PkgConfig::LIBSECRET)
+    endif()
 endif()
 
 if(ANDROID)

@@ -3,6 +3,7 @@ find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Test)
 add_executable(finly_tests
     test_finly.cpp
     ${CMAKE_SOURCE_DIR}/src/core/DatabaseManager.cpp
+    ${CMAKE_SOURCE_DIR}/src/core/SecretStore.cpp
     ${CMAKE_SOURCE_DIR}/src/core/SettingsManager.cpp
     ${CMAKE_SOURCE_DIR}/src/models/AccountModel.cpp
     ${CMAKE_SOURCE_DIR}/src/models/TransactionModel.cpp
@@ -19,5 +20,10 @@ target_link_libraries(finly_tests PRIVATE
     Qt6::Test
     Qt6::Sql
 )
+
+if(LIBSECRET_FOUND)
+    target_compile_definitions(finly_tests PRIVATE HAVE_LIBSECRET)
+    target_link_libraries(finly_tests PRIVATE PkgConfig::LIBSECRET)
+endif()
 
 add_test(NAME finly_tests COMMAND finly_tests)

@@ -21,6 +21,7 @@ makedepends=(
     'knotifications'
     'qqc2-desktop-style'
     'sqlite'
+    'libsecret'
 )
 source=()
 
@@ -57,7 +58,7 @@ check() {
 
 package_finly-desktop() {
     pkgdesc="Local-first personal finance manager (Pure Qt 6 QML)"
-    depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'sqlite')
+    depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'sqlite' 'libsecret')
     provides=('finly')
     conflicts=('finly-desktop-kirigami')
 
@@ -78,6 +79,7 @@ package_finly-desktop-kirigami() {
         'knotifications'
         'qqc2-desktop-style'
         'breeze-icons'
+        'libsecret'
     )
     provides=('finly')
     conflicts=('finly-desktop')

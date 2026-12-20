@@ -2,6 +2,7 @@
 #include <QtTest>
 
 #include "core/DatabaseManager.h"
+#include "core/SecretStore.h"
 #include "core/SettingsManager.h"
 #include "models/AccountModel.h"
 #include "models/BudgetModel.h"
@@ -568,6 +569,76 @@ private Q_SLOTS:
         LoanModel reloaded(&db, &txs);
         reloaded.load();
         QCOMPARE(reloaded.paymentsForLoan(loanId).size(), 0);
+    }
+
+    void testSecureKeyringAndDbPermissions()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString dbPath = dir.filePath(QStringLiteral("secure.db"));
+
+        DatabaseManager db;
+        QVERIFY(db.initialize(dbPath));
+
+        // Verify DB file permissions are restricted to owner (no group/other access)
+        const QFileDevice::Permissions perms = QFile::permissions(dbPath);
+        QVERIFY(perms.testFlag(QFileDevice::ReadOwner));
+        QVERIFY(perms.testFlag(QFileDevice::WriteOwner));
+        QVERIFY(!perms.testFlag(QFileDevice::ReadGroup));
+        QVERIFY(!perms.testFlag(QFileDevice::ReadOther));
+
+        // 1. Test saving keys via keyring strips them from SQLite
+        SecretStore::setInMemoryBackendForTesting(true);
+        SecretStore::clearInMemoryBackendForTesting();
+
+        SettingsManager mgr(&db);
+        mgr.saveAIConfig({
+            {QStringLiteral("enabled"), true},
+            {QStringLiteral("provider"), QStringLiteral("gemini")},
+            {QStringLiteral("geminiApiKey"), QStringLiteral("secret-gem-key")},
+            {QStringLiteral("openaiApiKey"), QStringLiteral("secret-oai-key")},
+        });
+        QVERIFY(mgr.usingSecureKeyring());
+
+        const auto rawJson = db.getSetting(QStringLiteral("ai_config"));
+        QVERIFY(rawJson.has_value());
+        QVERIFY(!rawJson->contains(QStringLiteral("secret-gem-key")));
+        QVERIFY(!rawJson->contains(QStringLiteral("secret-oai-key")));
+
+        // Reload picks keys back up from SecretStore
+        SettingsManager reloaded(&db);
+        reloaded.load();
+        QCOMPARE(reloaded.aiConfig().geminiApiKey, QStringLiteral("secret-gem-key"));
+        QCOMPARE(reloaded.aiConfig().openaiApiKey, QStringLiteral("secret-oai-key"));
+
+        // 2. Test automatic migration of legacy plaintext keys from SQLite into SecretStore
+        SecretStore::clearInMemoryBackendForTesting();
+        db.setSetting(QStringLiteral("ai_config"), QStringLiteral(
+            R"({"enabled":true,"provider":"anthropic","anthropicApiKey":"legacy-plain-key"})"));
+
+        SettingsManager migrated(&db);
+        migrated.load();
+        QCOMPARE(migrated.aiConfig().anthropicApiKey, QStringLiteral("legacy-plain-key"));
+        const auto afterMigrate = db.getSetting(QStringLiteral("ai_config"));
+        QVERIFY(afterMigrate.has_value());
+        QVERIFY(!afterMigrate->contains(QStringLiteral("legacy-plain-key")));
+        QCOMPARE(SecretStore::lookupSecret(QStringLiteral("anthropicApiKey")).value_or(QString()), QStringLiteral("legacy-plain-key"));
+
+        // 3. Test graceful fallback when keyring is unavailable
+        SecretStore::setInMemoryBackendForTesting(false);
+        SecretStore::setDisabledForTesting(true);
+        SettingsManager fallbackMgr(&db);
+        fallbackMgr.saveAIConfig({
+            {QStringLiteral("enabled"), true},
+            {QStringLiteral("provider"), QStringLiteral("openai")},
+            {QStringLiteral("openaiApiKey"), QStringLiteral("fallback-key")},
+        });
+        QVERIFY(!fallbackMgr.usingSecureKeyring());
+        SettingsManager fallbackReload(&db);
+        fallbackReload.load();
+        QCOMPARE(fallbackReload.aiConfig().openaiApiKey, QStringLiteral("fallback-key"));
+
+        SecretStore::setDisabledForTesting(false);
     }
 };
 

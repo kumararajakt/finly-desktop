@@ -257,6 +257,17 @@ AppDialog {
                     })
                 }
             }
+
+            Label {
+                visible: dialog.selectedProvider !== "ollama"
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                font.pixelSize: 11
+                opacity: 0.7
+                text: SettingsMgr.usingSecureKeyring
+                    ? qsTr("API keys are stored securely in your system keyring.")
+                    : qsTr("System keyring unavailable — API keys are stored locally in finly.db (owner-only permissions).")
+            }
         },
 
         // Reminders Tab

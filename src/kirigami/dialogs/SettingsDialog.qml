@@ -273,6 +273,17 @@ Kirigami.Dialog {
                 }
             }
 
+            Controls.Label {
+                visible: dialog.selectedProvider !== "ollama"
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                font.pixelSize: 11
+                opacity: 0.7
+                text: SettingsMgr.usingSecureKeyring
+                    ? i18n("API keys are stored securely in your system keyring.")
+                    : i18n("System keyring unavailable — API keys are stored locally in finly.db (owner-only permissions).")
+            }
+
             Connections {
                 target: AiSvc
                 function onTestConnectionFinished(success, message, models) {

@@ -1,4 +1,5 @@
 #include "SettingsManager.h"
+#include "SecretStore.h"
 
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -97,6 +98,8 @@ void SettingsManager::load()
         }
     }
 
+    m_usingSecureKeyring = SecretStore::isSupported();
+
     if (const auto aiJson = m_db->getSetting(QStringLiteral("ai_config"))) {
         const QJsonObject obj = QJsonDocument::fromJson(aiJson->toUtf8()).object();
         if (!obj.isEmpty()) {
@@ -104,12 +107,51 @@ void SettingsManager::load()
             m_aiConfig.provider = obj.value(QStringLiteral("provider")).toString(QStringLiteral("ollama"));
             m_aiConfig.ollamaEndpoint = obj.value(QStringLiteral("ollamaEndpoint")).toString(QStringLiteral("http://localhost:11434"));
             m_aiConfig.ollamaModel = obj.value(QStringLiteral("ollamaModel")).toString(QStringLiteral("llama3.2"));
-            m_aiConfig.geminiApiKey = obj.value(QStringLiteral("geminiApiKey")).toString();
             m_aiConfig.geminiModel = obj.value(QStringLiteral("geminiModel")).toString(QStringLiteral("gemini-1.5-flash"));
-            m_aiConfig.openaiApiKey = obj.value(QStringLiteral("openaiApiKey")).toString();
             m_aiConfig.openaiModel = obj.value(QStringLiteral("openaiModel")).toString(QStringLiteral("gpt-4o-mini"));
-            m_aiConfig.anthropicApiKey = obj.value(QStringLiteral("anthropicApiKey")).toString();
             m_aiConfig.anthropicModel = obj.value(QStringLiteral("anthropicModel")).toString(QStringLiteral("claude-3-5-haiku-20241022"));
+
+            const QString dbGeminiKey = obj.value(QStringLiteral("geminiApiKey")).toString();
+            const QString dbOpenaiKey = obj.value(QStringLiteral("openaiApiKey")).toString();
+            const QString dbAnthropicKey = obj.value(QStringLiteral("anthropicApiKey")).toString();
+
+            bool migratedAny = false;
+            bool keyringWorked = SecretStore::isSupported();
+
+            auto loadOrMigrateKey = [&](const QString &secretName, const QString &dbValue, QString &outField) {
+                if (const auto fromKeyring = SecretStore::lookupSecret(secretName)) {
+                    outField = *fromKeyring;
+                    if (!dbValue.isEmpty()) {
+                        migratedAny = true;
+                    }
+                    return;
+                }
+                if (!dbValue.isEmpty()) {
+                    outField = dbValue;
+                    if (SecretStore::isSupported()) {
+                        if (SecretStore::storeSecret(secretName, dbValue)) {
+                            migratedAny = true;
+                        } else {
+                            keyringWorked = false;
+                        }
+                    }
+                }
+            };
+
+            loadOrMigrateKey(QStringLiteral("geminiApiKey"), dbGeminiKey, m_aiConfig.geminiApiKey);
+            loadOrMigrateKey(QStringLiteral("openaiApiKey"), dbOpenaiKey, m_aiConfig.openaiApiKey);
+            loadOrMigrateKey(QStringLiteral("anthropicApiKey"), dbAnthropicKey, m_aiConfig.anthropicApiKey);
+            m_usingSecureKeyring = keyringWorked;
+
+            // Strip migrated plaintext keys from SQLite immediately
+            if (migratedAny) {
+                QJsonObject sanitized = QJsonObject::fromVariantMap(aiConfigMap());
+                sanitized.remove(QStringLiteral("geminiApiKey"));
+                sanitized.remove(QStringLiteral("openaiApiKey"));
+                sanitized.remove(QStringLiteral("anthropicApiKey"));
+                m_db->setSetting(QStringLiteral("ai_config"), QString::fromUtf8(QJsonDocument(sanitized).toJson(QJsonDocument::Compact)));
+            }
+
             Q_EMIT aiConfigChanged();
         }
     }
@@ -175,6 +217,7 @@ void SettingsManager::saveWindowGeometry(int width, int height)
 
 bool SettingsManager::aiEnabled() const { return m_aiConfig.enabled; }
 QString SettingsManager::aiProvider() const { return m_aiConfig.provider; }
+bool SettingsManager::usingSecureKeyring() const { return m_usingSecureKeyring; }
 AIConfig SettingsManager::aiConfig() const { return m_aiConfig; }
 
 QVariantMap SettingsManager::aiConfigMap() const
@@ -241,8 +284,22 @@ void SettingsManager::saveAIConfig(const QVariantMap &configMap)
     m_aiConfig.anthropicApiKey = configMap.value(QStringLiteral("anthropicApiKey"), m_aiConfig.anthropicApiKey).toString();
     m_aiConfig.anthropicModel = configMap.value(QStringLiteral("anthropicModel"), m_aiConfig.anthropicModel).toString();
 
+    const bool geminiStored = SecretStore::storeSecret(QStringLiteral("geminiApiKey"), m_aiConfig.geminiApiKey);
+    const bool openaiStored = SecretStore::storeSecret(QStringLiteral("openaiApiKey"), m_aiConfig.openaiApiKey);
+    const bool anthropicStored = SecretStore::storeSecret(QStringLiteral("anthropicApiKey"), m_aiConfig.anthropicApiKey);
+    m_usingSecureKeyring = geminiStored && openaiStored && anthropicStored;
+
     if (m_db) {
-        const QJsonObject obj = QJsonObject::fromVariantMap(aiConfigMap());
+        QJsonObject obj = QJsonObject::fromVariantMap(aiConfigMap());
+        if (geminiStored) {
+            obj.remove(QStringLiteral("geminiApiKey"));
+        }
+        if (openaiStored) {
+            obj.remove(QStringLiteral("openaiApiKey"));
+        }
+        if (anthropicStored) {
+            obj.remove(QStringLiteral("anthropicApiKey"));
+        }
         m_db->setSetting(QStringLiteral("ai_config"), QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact)));
     }
     Q_EMIT aiConfigChanged();

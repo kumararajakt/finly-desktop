@@ -26,6 +26,7 @@ class SettingsManager : public QObject
     Q_PROPERTY(bool aiEnabled READ aiEnabled NOTIFY aiConfigChanged)
     Q_PROPERTY(QString aiProvider READ aiProvider NOTIFY aiConfigChanged)
     Q_PROPERTY(QVariantMap aiConfig READ aiConfigMap NOTIFY aiConfigChanged)
+    Q_PROPERTY(bool usingSecureKeyring READ usingSecureKeyring NOTIFY aiConfigChanged)
     Q_PROPERTY(QVariantList countries READ countriesList CONSTANT)
 
 public:
@@ -50,6 +51,7 @@ public:
 
     bool aiEnabled() const;
     QString aiProvider() const;
+    bool usingSecureKeyring() const;
     QVariantMap aiConfigMap() const;
     AIConfig aiConfig() const;
 
@@ -78,6 +80,7 @@ private:
     int m_windowWidth = 1440;
     int m_windowHeight = 900;
     AIConfig m_aiConfig;
+    bool m_usingSecureKeyring = false;
 };
 
 } // namespace Finly

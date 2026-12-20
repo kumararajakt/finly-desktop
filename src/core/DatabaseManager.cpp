@@ -1,6 +1,7 @@
 #include "DatabaseManager.h"
 
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QMutexLocker>
 #include <QSqlError>
@@ -50,6 +51,9 @@ bool DatabaseManager::initialize(const QString &dbPath)
         m_lastError = db.lastError().text();
         return false;
     }
+
+    // Restrict database file permissions to current user only (0600)
+    QFile::setPermissions(resolvedPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
 
     QSqlQuery query(db);
     const QStringList pragmas = {

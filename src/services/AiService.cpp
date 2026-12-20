@@ -245,8 +245,8 @@ void AiService::sendPrompt(const AIConfig &cfg, const QString &systemPrompt, con
     }
 
     if (cfg.provider == QStringLiteral("gemini")) {
-        const QString url = QStringLiteral("https://generativelanguage.googleapis.com/v1beta/models/%1:generateContent?key=%2")
-                                .arg(cfg.geminiModel, cfg.geminiApiKey.trimmed());
+        const QString url = QStringLiteral("https://generativelanguage.googleapis.com/v1beta/models/%1:generateContent")
+                                .arg(cfg.geminiModel.trimmed());
         QJsonArray contents;
         for (const QVariant &v : messages) {
             const QVariantMap m = v.toMap();
@@ -268,6 +268,7 @@ void AiService::sendPrompt(const AIConfig &cfg, const QString &systemPrompt, con
 
         QNetworkRequest req{QUrl(url)};
         req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
+        req.setRawHeader("x-goog-api-key", cfg.geminiApiKey.trimmed().toUtf8());
         req.setTransferTimeout(60000);
         QNetworkReply *reply = m_nam->post(req, QJsonDocument(payload).toJson(QJsonDocument::Compact));
         connect(reply, &QNetworkReply::finished, this, [reply, cb]() {
