@@ -182,11 +182,11 @@ Kirigami.ScrollablePage {
                             textRole: "label"
                             valueRole: "id"
                             model: [
-                                { id: "all", label: i18n("All Time") },
                                 { id: "this_month", label: i18n("This Month") },
                                 { id: "last_month", label: i18n("Last Month") },
                                 { id: "last_30_days", label: i18n("Last 30 Days") },
                                 { id: "this_year", label: i18n("This Year") },
+                                { id: "all", label: i18n("All Time") },
                                 { id: "custom", label: i18n("Custom Range") }
                             ]
                             currentIndex: Math.max(0, indexOfValue(TransactionFilter.datePreset))

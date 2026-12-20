@@ -177,7 +177,7 @@ private:
     QString m_activeFilter = QStringLiteral("all");
     QString m_filterAccount;
     QString m_filterCategory;
-    QString m_datePreset = QStringLiteral("all");
+    QString m_datePreset = QStringLiteral("this_month");
     QString m_customStartDate;
     QString m_customEndDate;
     QString m_minAmount;

@@ -348,6 +348,22 @@ private Q_SLOTS:
         txs.resetDashboardDateFilter();
         QCOMPARE(txs.dashboardDatePreset(), QStringLiteral("this_month"));
         QCOMPARE(txs.dashboardFilteredCount(), 2);
+
+        // TransactionFilterProxyModel also defaults to current month
+        TransactionFilterProxyModel proxy;
+        proxy.setSourceModel(&txs);
+        QCOMPARE(proxy.datePreset(), QStringLiteral("this_month"));
+        QCOMPARE(proxy.activeFiltersCount(), 0);
+        QCOMPARE(proxy.rowCount(), 2);
+
+        proxy.setDatePreset(QStringLiteral("all"));
+        QCOMPARE(proxy.activeFiltersCount(), 1);
+        QCOMPARE(proxy.rowCount(), 3);
+
+        proxy.clearAllFilters();
+        QCOMPARE(proxy.datePreset(), QStringLiteral("this_month"));
+        QCOMPARE(proxy.activeFiltersCount(), 0);
+        QCOMPARE(proxy.rowCount(), 2);
     }
 };
 

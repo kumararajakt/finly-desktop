@@ -178,11 +178,11 @@ AppPage {
                         textRole: "label"
                         valueRole: "id"
                         model: [
-                            { id: "all", label: qsTr("All Time") },
                             { id: "this_month", label: qsTr("This Month") },
                             { id: "last_month", label: qsTr("Last Month") },
                             { id: "last_30_days", label: qsTr("Last 30 Days") },
                             { id: "this_year", label: qsTr("This Year") },
+                            { id: "all", label: qsTr("All Time") },
                             { id: "custom", label: qsTr("Custom Range") }
                         ]
                         currentIndex: Math.max(0, indexOfValue(TransactionFilter.datePreset))

@@ -620,7 +620,7 @@ int TransactionFilterProxyModel::activeFiltersCount() const
     int count = 0;
     if (!m_filterAccount.isEmpty()) ++count;
     if (!m_filterCategory.isEmpty()) ++count;
-    if (m_datePreset != QStringLiteral("all")) ++count;
+    if (m_datePreset != QStringLiteral("this_month")) ++count;
     if (!m_minAmount.isEmpty()) ++count;
     if (!m_maxAmount.isEmpty()) ++count;
     return count;
@@ -630,7 +630,7 @@ void TransactionFilterProxyModel::clearAllFilters()
 {
     m_filterAccount.clear();
     m_filterCategory.clear();
-    m_datePreset = QStringLiteral("all");
+    m_datePreset = QStringLiteral("this_month");
     m_customStartDate.clear();
     m_customEndDate.clear();
     m_minAmount.clear();
