@@ -46,7 +46,7 @@ Kirigami.Dialog {
                 implicitWidth: 260
             }
 
-            Controls.ComboBox {
+            FinlyComboBox {
                 id: countryCombo
                 Kirigami.FormData.label: i18n("Country:")
                 Layout.fillWidth: true

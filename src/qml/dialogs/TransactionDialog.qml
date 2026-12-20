@@ -234,7 +234,7 @@ AppDialog {
             }
 
             Label { text: dialog.activeTab === "transfer" ? qsTr("From Account:") : qsTr("Account:") }
-            ComboBox {
+            AppComboBox {
                 id: accountCombo
                 Layout.fillWidth: true
             }
@@ -243,7 +243,7 @@ AppDialog {
                 visible: dialog.activeTab === "transfer"
                 text: qsTr("To Account:")
             }
-            ComboBox {
+            AppComboBox {
                 id: toAccountCombo
                 visible: dialog.activeTab === "transfer"
                 Layout.fillWidth: true
@@ -253,7 +253,7 @@ AppDialog {
                 visible: dialog.activeTab !== "transfer" && dialog.activeTab !== "loan"
                 text: qsTr("Category:")
             }
-            ComboBox {
+            AppComboBox {
                 id: categoryCombo
                 visible: dialog.activeTab !== "transfer" && dialog.activeTab !== "loan"
                 Layout.fillWidth: true

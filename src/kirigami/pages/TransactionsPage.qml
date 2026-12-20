@@ -153,10 +153,11 @@ Kirigami.ScrollablePage {
                     ColumnLayout {
                         Layout.fillWidth: true
                         Controls.Label { text: i18n("Account"); font.pixelSize: 11; opacity: 0.7 }
-                        Controls.ComboBox {
+                        FinlyComboBox {
                             Layout.fillWidth: true
+                            emptyItemText: i18n("All Accounts")
                             model: [""].concat(Accounts.accountNames())
-                            displayText: currentText === "" ? i18n("All Accounts") : currentText
+                            currentIndex: Math.max(0, model.indexOf(TransactionFilter.filterAccount))
                             onActivated: TransactionFilter.filterAccount = currentText
                         }
                     }
@@ -164,10 +165,11 @@ Kirigami.ScrollablePage {
                     ColumnLayout {
                         Layout.fillWidth: true
                         Controls.Label { text: i18n("Category"); font.pixelSize: 11; opacity: 0.7 }
-                        Controls.ComboBox {
+                        FinlyComboBox {
                             Layout.fillWidth: true
+                            emptyItemText: i18n("All Categories")
                             model: [""].concat(Categories.categoryNames())
-                            displayText: currentText === "" ? i18n("All Categories") : currentText
+                            currentIndex: Math.max(0, model.indexOf(TransactionFilter.filterCategory))
                             onActivated: TransactionFilter.filterCategory = currentText
                         }
                     }
@@ -175,7 +177,7 @@ Kirigami.ScrollablePage {
                     ColumnLayout {
                         Layout.fillWidth: true
                         Controls.Label { text: i18n("Date Range"); font.pixelSize: 11; opacity: 0.7 }
-                        Controls.ComboBox {
+                        FinlyComboBox {
                             Layout.fillWidth: true
                             textRole: "label"
                             valueRole: "id"
@@ -187,6 +189,7 @@ Kirigami.ScrollablePage {
                                 { id: "this_year", label: i18n("This Year") },
                                 { id: "custom", label: i18n("Custom Range") }
                             ]
+                            currentIndex: Math.max(0, indexOfValue(TransactionFilter.datePreset))
                             onActivated: TransactionFilter.datePreset = currentValue
                         }
                     }

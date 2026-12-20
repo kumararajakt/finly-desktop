@@ -78,7 +78,7 @@ AppDialog {
             }
 
             Label { text: qsTr("Account:") }
-            ComboBox {
+            AppComboBox {
                 id: accountCombo
                 Layout.fillWidth: true
             }

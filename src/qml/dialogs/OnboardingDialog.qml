@@ -43,7 +43,7 @@ AppDialog {
             }
 
             Label { text: qsTr("Country:") }
-            ComboBox {
+            AppComboBox {
                 id: countryCombo
                 Layout.fillWidth: true
                 textRole: "label"

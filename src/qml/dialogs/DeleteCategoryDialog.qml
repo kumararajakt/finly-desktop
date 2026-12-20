@@ -59,7 +59,7 @@ AppDialog {
             columnSpacing: FinlyTheme.mediumSpacing
 
             Label { text: qsTr("Move transactions to:") }
-            ComboBox {
+            AppComboBox {
                 id: reassignCombo
                 Layout.fillWidth: true
             }

@@ -54,11 +54,11 @@ Kirigami.Dialog {
 
     Kirigami.FormLayout {
         wideMode: root.isWidescreen
-        Controls.ComboBox {
+        FinlyComboBox {
             id: catCombo
             Kirigami.FormData.label: i18n("Category:")
             Layout.fillWidth: true
-            displayText: currentText === "__custom__" ? i18n("+ Custom Category...") : currentText
+            labelFormatter: function(t) { return t === "__custom__" ? i18n("+ Custom Category...") : t; }
         }
 
         Controls.TextField {

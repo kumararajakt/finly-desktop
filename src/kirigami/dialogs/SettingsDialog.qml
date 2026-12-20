@@ -131,7 +131,7 @@ Kirigami.Dialog {
                 placeholderText: i18n("Enter your name...")
             }
 
-            Controls.ComboBox {
+            FinlyComboBox {
                 id: countryCombo
                 Kirigami.FormData.label: i18n("Country & Currency:")
                 Layout.fillWidth: true

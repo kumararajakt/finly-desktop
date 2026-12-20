@@ -128,7 +128,7 @@ Kirigami.Dialog {
                     checked: dialog.monthMode === "day"
                     onClicked: dialog.monthMode = "day"
                 }
-                Controls.ComboBox {
+                FinlyComboBox {
                     enabled: dialog.monthMode === "day"
                     model: {
                         var arr = [];
@@ -147,7 +147,7 @@ Kirigami.Dialog {
                     checked: dialog.monthMode === "weekday"
                     onClicked: dialog.monthMode = "weekday"
                 }
-                Controls.ComboBox {
+                FinlyComboBox {
                     enabled: dialog.monthMode === "weekday"
                     textRole: "label"
                     valueRole: "id"
@@ -161,7 +161,7 @@ Kirigami.Dialog {
                     currentIndex: Math.max(0, ["first", "second", "third", "fourth", "last"].indexOf(dialog.monthWeekOrdinal))
                     onActivated: dialog.monthWeekOrdinal = currentValue
                 }
-                Controls.ComboBox {
+                FinlyComboBox {
                     enabled: dialog.monthMode === "weekday"
                     textRole: "label"
                     valueRole: "id"

@@ -149,10 +149,11 @@ AppPage {
                 ColumnLayout {
                     Layout.fillWidth: true
                     Label { text: qsTr("Account"); font.pixelSize: 11; opacity: 0.7 }
-                    ComboBox {
+                    AppComboBox {
                         Layout.fillWidth: true
+                        emptyItemText: qsTr("All Accounts")
                         model: [""].concat(Accounts.accountNames())
-                        displayText: currentText === "" ? qsTr("All Accounts") : currentText
+                        currentIndex: Math.max(0, model.indexOf(TransactionFilter.filterAccount))
                         onActivated: TransactionFilter.filterAccount = currentText
                     }
                 }
@@ -160,10 +161,11 @@ AppPage {
                 ColumnLayout {
                     Layout.fillWidth: true
                     Label { text: qsTr("Category"); font.pixelSize: 11; opacity: 0.7 }
-                    ComboBox {
+                    AppComboBox {
                         Layout.fillWidth: true
+                        emptyItemText: qsTr("All Categories")
                         model: [""].concat(Categories.categoryNames())
-                        displayText: currentText === "" ? qsTr("All Categories") : currentText
+                        currentIndex: Math.max(0, model.indexOf(TransactionFilter.filterCategory))
                         onActivated: TransactionFilter.filterCategory = currentText
                     }
                 }
@@ -171,7 +173,7 @@ AppPage {
                 ColumnLayout {
                     Layout.fillWidth: true
                     Label { text: qsTr("Date Range"); font.pixelSize: 11; opacity: 0.7 }
-                    ComboBox {
+                    AppComboBox {
                         Layout.fillWidth: true
                         textRole: "label"
                         valueRole: "id"
@@ -183,6 +185,7 @@ AppPage {
                             { id: "this_year", label: qsTr("This Year") },
                             { id: "custom", label: qsTr("Custom Range") }
                         ]
+                        currentIndex: Math.max(0, indexOfValue(TransactionFilter.datePreset))
                         onActivated: TransactionFilter.datePreset = currentValue
                     }
                 }

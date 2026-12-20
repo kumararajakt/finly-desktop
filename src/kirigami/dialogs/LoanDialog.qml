@@ -82,7 +82,7 @@ Kirigami.Dialog {
                 validator: DoubleValidator { bottom: 0.01 }
             }
 
-            Controls.ComboBox {
+            FinlyComboBox {
                 id: accountCombo
                 Kirigami.FormData.label: i18n("Account:")
                 Layout.fillWidth: true

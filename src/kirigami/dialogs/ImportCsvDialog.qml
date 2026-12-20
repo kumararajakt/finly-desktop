@@ -339,8 +339,8 @@ Kirigami.Dialog {
                     Kirigami.FormLayout {
                         Layout.fillWidth: true
 
-                        Controls.ComboBox { id: dateColCombo; Kirigami.FormData.label: i18n("Date Column:") }
-                        Controls.ComboBox {
+                        FinlyComboBox { id: dateColCombo; Kirigami.FormData.label: i18n("Date Column:") }
+                        FinlyComboBox {
                             id: dateFormatCombo
                             Kirigami.FormData.label: i18n("Date Format:")
                             textRole: "label"
@@ -352,8 +352,8 @@ Kirigami.Dialog {
                                 { id: "MM/DD/YYYY", label: "MM/DD/YYYY" }
                             ]
                         }
-                        Controls.ComboBox { id: payeeColCombo; Kirigami.FormData.label: i18n("Payee Column:") }
-                        Controls.ComboBox { id: notesColCombo; Kirigami.FormData.label: i18n("Notes Column:") }
+                        FinlyComboBox { id: payeeColCombo; Kirigami.FormData.label: i18n("Payee Column:") }
+                        FinlyComboBox { id: notesColCombo; emptyItemText: i18n("(None)"); Kirigami.FormData.label: i18n("Notes Column:") }
 
                         // Account Source Radios
                         RowLayout {
@@ -369,12 +369,12 @@ Kirigami.Dialog {
                                 onClicked: dialog.accountSource = "column"
                             }
                         }
-                        Controls.ComboBox {
+                        FinlyComboBox {
                             id: fixedAccountCombo
                             visible: dialog.accountSource === "fixed"
                             Kirigami.FormData.label: i18n("Target Account:")
                         }
-                        Controls.ComboBox {
+                        FinlyComboBox {
                             id: accountColCombo
                             visible: dialog.accountSource === "column"
                             Kirigami.FormData.label: i18n("Account Column:")
@@ -394,13 +394,13 @@ Kirigami.Dialog {
                                 onClicked: dialog.categorySource = "column"
                             }
                         }
-                        Controls.ComboBox {
+                        FinlyComboBox {
                             id: categoryColCombo
                             visible: dialog.categorySource === "column"
                             Kirigami.FormData.label: i18n("Category Column:")
                         }
 
-                        Controls.ComboBox {
+                        FinlyComboBox {
                             id: statusCombo
                             Kirigami.FormData.label: i18n("Default Status:")
                             textRole: "label"
@@ -446,7 +446,7 @@ Kirigami.Dialog {
                             Kirigami.FormLayout {
                                 visible: dialog.amountMode === "single"
                                 Layout.fillWidth: true
-                                Controls.ComboBox { id: singleAmountColCombo; Kirigami.FormData.label: i18n("Amount Column:") }
+                                FinlyComboBox { id: singleAmountColCombo; Kirigami.FormData.label: i18n("Amount Column:") }
                                 Controls.CheckBox { id: invertSignCheck; text: i18n("Invert sign (positive values are expenses)") }
                             }
 
@@ -454,16 +454,16 @@ Kirigami.Dialog {
                             Kirigami.FormLayout {
                                 visible: dialog.amountMode === "double"
                                 Layout.fillWidth: true
-                                Controls.ComboBox { id: debitColCombo; Kirigami.FormData.label: i18n("Debit / Withdrawal Column:") }
-                                Controls.ComboBox { id: creditColCombo; Kirigami.FormData.label: i18n("Credit / Deposit Column:") }
+                                FinlyComboBox { id: debitColCombo; Kirigami.FormData.label: i18n("Debit / Withdrawal Column:") }
+                                FinlyComboBox { id: creditColCombo; Kirigami.FormData.label: i18n("Credit / Deposit Column:") }
                             }
 
                             // Type Column Mode
                             Kirigami.FormLayout {
                                 visible: dialog.amountMode === "type_column"
                                 Layout.fillWidth: true
-                                Controls.ComboBox { id: typeModeAmountColCombo; Kirigami.FormData.label: i18n("Amount Column:") }
-                                Controls.ComboBox { id: typeColCombo; Kirigami.FormData.label: i18n("Dr/Cr Type Column:") }
+                                FinlyComboBox { id: typeModeAmountColCombo; Kirigami.FormData.label: i18n("Amount Column:") }
+                                FinlyComboBox { id: typeColCombo; Kirigami.FormData.label: i18n("Dr/Cr Type Column:") }
                                 Controls.TextField {
                                     id: creditIndField
                                     Kirigami.FormData.label: i18n("Credit Indicators:")
@@ -575,7 +575,7 @@ Kirigami.Dialog {
                         Controls.Label { text: modelData.date; Layout.preferredWidth: 85; font.pixelSize: 11 }
                         Controls.Label { text: modelData.payee; Layout.fillWidth: true; elide: Text.ElideRight }
                         Controls.Label { text: modelData.account; Layout.preferredWidth: 100; font.pixelSize: 11; opacity: 0.75; elide: Text.ElideRight }
-                        Controls.ComboBox {
+                        FinlyComboBox {
                             Layout.preferredWidth: 130
                             model: {
                                 var names = Categories.categoryNames();

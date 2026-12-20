@@ -39,6 +39,7 @@ if(USE_KIRIGAMI)
     set_source_files_properties(kirigami/Main.qml PROPERTIES QT_RESOURCE_ALIAS Main.qml)
     set_source_files_properties(kirigami/GlobalSidebar.qml PROPERTIES QT_RESOURCE_ALIAS GlobalSidebar.qml)
     set_source_files_properties(kirigami/AskFinlyDrawer.qml PROPERTIES QT_RESOURCE_ALIAS AskFinlyDrawer.qml)
+    set_source_files_properties(kirigami/FinlyComboBox.qml PROPERTIES QT_RESOURCE_ALIAS FinlyComboBox.qml)
     set_source_files_properties(kirigami/pages/DashboardPage.qml PROPERTIES QT_RESOURCE_ALIAS DashboardPage.qml)
     set_source_files_properties(kirigami/pages/TransactionsPage.qml PROPERTIES QT_RESOURCE_ALIAS TransactionsPage.qml)
     set_source_files_properties(kirigami/pages/BudgetsPage.qml PROPERTIES QT_RESOURCE_ALIAS BudgetsPage.qml)
@@ -60,6 +61,7 @@ if(USE_KIRIGAMI)
         kirigami/Main.qml
         kirigami/GlobalSidebar.qml
         kirigami/AskFinlyDrawer.qml
+        kirigami/FinlyComboBox.qml
         kirigami/pages/DashboardPage.qml
         kirigami/pages/TransactionsPage.qml
         kirigami/pages/BudgetsPage.qml
@@ -83,6 +85,7 @@ else()
         QT_RESOURCE_ALIAS components/FinlyTheme.qml
     )
     set_source_files_properties(qml/components/AppCard.qml PROPERTIES QT_RESOURCE_ALIAS components/AppCard.qml)
+    set_source_files_properties(qml/components/AppComboBox.qml PROPERTIES QT_RESOURCE_ALIAS components/AppComboBox.qml)
     set_source_files_properties(qml/components/AppIcon.qml PROPERTIES QT_RESOURCE_ALIAS components/AppIcon.qml)
     set_source_files_properties(qml/components/AppSeparator.qml PROPERTIES QT_RESOURCE_ALIAS components/AppSeparator.qml)
     set_source_files_properties(qml/components/AppPage.qml PROPERTIES QT_RESOURCE_ALIAS components/AppPage.qml)
@@ -113,6 +116,7 @@ else()
     set(FINLY_QML_FILES
         qml/components/FinlyTheme.qml
         qml/components/AppCard.qml
+        qml/components/AppComboBox.qml
         qml/components/AppIcon.qml
         qml/components/AppSeparator.qml
         qml/components/AppPage.qml

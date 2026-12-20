@@ -70,7 +70,7 @@ AppDialog {
             }
 
             Label { text: qsTr("Account Type:") }
-            ComboBox {
+            AppComboBox {
                 id: accTypeCombo
                 Layout.fillWidth: true
                 textRole: "label"

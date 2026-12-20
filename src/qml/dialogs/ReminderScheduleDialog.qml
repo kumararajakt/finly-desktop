@@ -125,7 +125,7 @@ AppDialog {
                     checked: dialog.monthMode === "day"
                     onClicked: dialog.monthMode = "day"
                 }
-                ComboBox {
+                AppComboBox {
                     enabled: dialog.monthMode === "day"
                     model: {
                         var arr = []
@@ -144,7 +144,7 @@ AppDialog {
                     checked: dialog.monthMode === "weekday"
                     onClicked: dialog.monthMode = "weekday"
                 }
-                ComboBox {
+                AppComboBox {
                     enabled: dialog.monthMode === "weekday"
                     textRole: "label"
                     valueRole: "id"
@@ -158,7 +158,7 @@ AppDialog {
                     currentIndex: Math.max(0, ["first", "second", "third", "fourth", "last"].indexOf(dialog.monthWeekOrdinal))
                     onActivated: dialog.monthWeekOrdinal = currentValue
                 }
-                ComboBox {
+                AppComboBox {
                     enabled: dialog.monthMode === "weekday"
                     textRole: "label"
                     valueRole: "id"

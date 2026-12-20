@@ -234,20 +234,20 @@ Kirigami.Dialog {
                     : (dialog.activeTab === "transfer" ? i18n("e.g. Card bill payment") : i18n("e.g. Trader Joe's, Employer"))
             }
 
-            Controls.ComboBox {
+            FinlyComboBox {
                 id: accountCombo
                 Kirigami.FormData.label: dialog.activeTab === "transfer" ? i18n("From Account:") : i18n("Account:")
                 Layout.fillWidth: true
             }
 
-            Controls.ComboBox {
+            FinlyComboBox {
                 id: toAccountCombo
                 visible: dialog.activeTab === "transfer"
                 Kirigami.FormData.label: i18n("To Account:")
                 Layout.fillWidth: true
             }
 
-            Controls.ComboBox {
+            FinlyComboBox {
                 id: categoryCombo
                 visible: dialog.activeTab !== "transfer" && dialog.activeTab !== "loan"
                 Kirigami.FormData.label: i18n("Category:")

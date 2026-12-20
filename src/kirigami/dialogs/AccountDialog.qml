@@ -67,7 +67,7 @@ Kirigami.Dialog {
             }
         }
 
-        Controls.ComboBox {
+        FinlyComboBox {
             id: accTypeCombo
             Kirigami.FormData.label: i18n("Account Type:")
             Layout.fillWidth: true

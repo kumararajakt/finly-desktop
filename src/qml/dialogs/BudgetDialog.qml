@@ -59,10 +59,10 @@ AppDialog {
             rowSpacing: FinlyTheme.mediumSpacing
 
             Label { text: qsTr("Category:") }
-            ComboBox {
+            AppComboBox {
                 id: catCombo
                 Layout.fillWidth: true
-                displayText: currentText === "__custom__" ? qsTr("+ Custom Category...") : currentText
+                labelFormatter: function(t) { return t === "__custom__" ? qsTr("+ Custom Category...") : t }
             }
 
             Label {

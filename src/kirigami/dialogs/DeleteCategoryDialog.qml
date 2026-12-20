@@ -59,7 +59,7 @@ Kirigami.Dialog {
             visible: dialog.affectedCount > 0
             Layout.fillWidth: true
 
-            Controls.ComboBox {
+            FinlyComboBox {
                 id: reassignCombo
                 Kirigami.FormData.label: i18n("Move transactions to:")
                 Layout.fillWidth: true

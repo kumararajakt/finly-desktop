@@ -341,10 +341,10 @@ Dialog {
                         rowSpacing: FinlyTheme.smallSpacing
 
                         Label { text: qsTr("Date Column:") }
-                        ComboBox { id: dateColCombo; Layout.fillWidth: true }
+                        AppComboBox { id: dateColCombo; Layout.fillWidth: true }
 
                         Label { text: qsTr("Date Format:") }
-                        ComboBox {
+                        AppComboBox {
                             id: dateFormatCombo
                             Layout.fillWidth: true
                             textRole: "label"
@@ -358,10 +358,10 @@ Dialog {
                         }
 
                         Label { text: qsTr("Payee Column:") }
-                        ComboBox { id: payeeColCombo; Layout.fillWidth: true }
+                        AppComboBox { id: payeeColCombo; Layout.fillWidth: true }
 
                         Label { text: qsTr("Notes Column:") }
-                        ComboBox { id: notesColCombo; Layout.fillWidth: true }
+                        AppComboBox { id: notesColCombo; emptyItemText: qsTr("(None)"); Layout.fillWidth: true }
 
                         Label { text: qsTr("Account Source:") }
                         RowLayout {
@@ -378,10 +378,10 @@ Dialog {
                         }
 
                         Label { visible: dialog.accountSource === "fixed"; text: qsTr("Target Account:") }
-                        ComboBox { id: fixedAccountCombo; visible: dialog.accountSource === "fixed"; Layout.fillWidth: true }
+                        AppComboBox { id: fixedAccountCombo; visible: dialog.accountSource === "fixed"; Layout.fillWidth: true }
 
                         Label { visible: dialog.accountSource === "column"; text: qsTr("Account Column:") }
-                        ComboBox { id: accountColCombo; visible: dialog.accountSource === "column"; Layout.fillWidth: true }
+                        AppComboBox { id: accountColCombo; visible: dialog.accountSource === "column"; Layout.fillWidth: true }
 
                         Label { text: qsTr("Category Source:") }
                         RowLayout {
@@ -398,10 +398,10 @@ Dialog {
                         }
 
                         Label { visible: dialog.categorySource === "column"; text: qsTr("Category Column:") }
-                        ComboBox { id: categoryColCombo; visible: dialog.categorySource === "column"; Layout.fillWidth: true }
+                        AppComboBox { id: categoryColCombo; visible: dialog.categorySource === "column"; Layout.fillWidth: true }
 
                         Label { text: qsTr("Default Status:") }
-                        ComboBox {
+                        AppComboBox {
                             id: statusCombo
                             Layout.fillWidth: true
                             textRole: "label"
@@ -451,7 +451,7 @@ Dialog {
                                 rowSpacing: FinlyTheme.smallSpacing
 
                                 Label { text: qsTr("Amount Column:") }
-                                ComboBox { id: singleAmountColCombo; Layout.fillWidth: true }
+                                AppComboBox { id: singleAmountColCombo; Layout.fillWidth: true }
                                 Item {}
                                 CheckBox { id: invertSignCheck; text: qsTr("Invert sign (positive values are expenses)") }
                             }
@@ -464,9 +464,9 @@ Dialog {
                                 rowSpacing: FinlyTheme.smallSpacing
 
                                 Label { text: qsTr("Debit / Withdrawal Column:") }
-                                ComboBox { id: debitColCombo; Layout.fillWidth: true }
+                                AppComboBox { id: debitColCombo; Layout.fillWidth: true }
                                 Label { text: qsTr("Credit / Deposit Column:") }
-                                ComboBox { id: creditColCombo; Layout.fillWidth: true }
+                                AppComboBox { id: creditColCombo; Layout.fillWidth: true }
                             }
 
                             GridLayout {
@@ -477,9 +477,9 @@ Dialog {
                                 rowSpacing: FinlyTheme.smallSpacing
 
                                 Label { text: qsTr("Amount Column:") }
-                                ComboBox { id: typeModeAmountColCombo; Layout.fillWidth: true }
+                                AppComboBox { id: typeModeAmountColCombo; Layout.fillWidth: true }
                                 Label { text: qsTr("Dr/Cr Type Column:") }
-                                ComboBox { id: typeColCombo; Layout.fillWidth: true }
+                                AppComboBox { id: typeColCombo; Layout.fillWidth: true }
                                 Label { text: qsTr("Credit Indicators:") }
                                 TextField { id: creditIndField; Layout.fillWidth: true; text: "credit,cr,deposit,income" }
                                 Label { text: qsTr("Debit Indicators:") }
@@ -585,7 +585,7 @@ Dialog {
                         Label { text: modelData.date; Layout.preferredWidth: 85; font.pixelSize: 11 }
                         Label { text: modelData.payee; Layout.fillWidth: true; elide: Text.ElideRight }
                         Label { text: modelData.account; Layout.preferredWidth: 100; font.pixelSize: 11; opacity: 0.75; elide: Text.ElideRight }
-                        ComboBox {
+                        AppComboBox {
                             id: rowCatCombo
                             Layout.preferredWidth: 130
                             model: {

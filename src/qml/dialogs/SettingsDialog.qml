@@ -148,7 +148,7 @@ AppDialog {
             }
 
             Label { text: qsTr("Country & Currency:") }
-            ComboBox {
+            AppComboBox {
                 id: countryCombo
                 Layout.fillWidth: true
                 model: SettingsMgr.countries
