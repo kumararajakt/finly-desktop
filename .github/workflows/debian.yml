@@ -1,0 +1,102 @@
+name: Debian Package
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  debian-package:
+    name: Build Debian Packages (finly-desktop & finly-desktop-kirigami)
+    runs-on: ubuntu-latest
+    container:
+      image: debian:trixie
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare Debian Packaging Metadata
+        run: |
+          cp -r packaging/debian debian
+          chmod +x debian/rules
+          APP_VERSION=$(sed -n 's/^project(finly VERSION \([^ )]*\).*/\1/p' CMakeLists.txt)
+          DEB_VERSION=$(sed -n '1s/^[^ ]* (\([^)]*\)).*/\1/p' debian/changelog)
+          if [ -n "$APP_VERSION" ] && [ "$APP_VERSION" != "$DEB_VERSION" ]; then
+            {
+              echo "finly-desktop (${APP_VERSION}) unstable; urgency=medium"
+              echo ""
+              echo "  * Release ${APP_VERSION}."
+              echo ""
+              echo " -- Finly Contributors <kumararaja.kt@gmail.com>  $(date -R)"
+              echo ""
+              cat debian/changelog
+            } > debian/changelog.new
+            mv debian/changelog.new debian/changelog
+          fi
+
+      - name: Install Build Dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential \
+            debhelper \
+            dpkg-dev \
+            cmake \
+            ninja-build \
+            pkgconf \
+            gettext \
+            extra-cmake-modules \
+            qt6-base-dev \
+            qt6-base-dev-tools \
+            qt6-declarative-dev \
+            qt6-declarative-dev-tools \
+            libqt6sql6-sqlite \
+            libsecret-1-dev \
+            libkirigami-dev \
+            libkf6i18n-dev \
+            libkf6coreaddons-dev \
+            libkf6config-dev \
+            libkf6notifications-dev \
+            libkf6qqc2desktopstyle-dev
+
+      - name: Build Debian Packages via dpkg-buildpackage
+        env:
+          DEB_BUILD_OPTIONS: noautodbgsym
+        run: |
+          dpkg-buildpackage -us -uc -b
+          mkdir -p dist
+          mv ../finly-desktop_*.deb ../finly-desktop-kirigami_*.deb dist/
+          ls -lh dist/
+          for deb in dist/*.deb; do
+            echo "=== Inspecting $deb ==="
+            dpkg-deb --info "$deb"
+            dpkg-deb --contents "$deb"
+          done
+
+      - name: Upload Debian Packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: finly-debian-amd64
+          path: dist/*.deb
+
+  release:
+    name: Attach Debian Packages to Release
+    needs: [debian-package]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Debian Packages
+        uses: actions/download-artifact@v4
+        with:
+          name: finly-debian-amd64
+          path: release-assets
+
+      - name: Upload to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*.deb
+          generate_release_notes: true

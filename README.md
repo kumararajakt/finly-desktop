@@ -57,6 +57,18 @@ sudo pacman -U finly-desktop-*.pkg.tar.zst
 sudo pacman -U finly-desktop-kirigami-*.pkg.tar.zst
 ```
 
+### Debian (`.deb`)
+Automated in [`.github/workflows/debian.yml`](.github/workflows/debian.yml) (built on Debian 13 / Trixie), producing `finly-desktop_<version>_amd64.deb` and `finly-desktop-kirigami_<version>_amd64.deb`. To build locally on Debian 13+:
+```bash
+cp -r packaging/debian debian
+dpkg-buildpackage -us -uc -b
+# Install either edition:
+sudo apt install ../finly-desktop_*.deb
+# or
+sudo apt install ../finly-desktop-kirigami_*.deb
+rm -rf debian
+```
+
 ### Flatpak
 Pure Qt QML (`finly-desktop`):
 ```bash

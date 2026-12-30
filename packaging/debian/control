@@ -1,0 +1,77 @@
+Source: finly-desktop
+Section: utils
+Priority: optional
+Maintainer: Finly Contributors <kumararaja.kt@gmail.com>
+Build-Depends:
+ debhelper-compat (= 13),
+ cmake (>= 3.20),
+ ninja-build,
+ pkgconf,
+ gettext,
+ extra-cmake-modules (>= 6.0.0),
+ qt6-base-dev (>= 6.6.0),
+ qt6-base-dev-tools (>= 6.6.0),
+ qt6-declarative-dev (>= 6.6.0),
+ qt6-declarative-dev-tools (>= 6.6.0),
+ libqt6sql6-sqlite,
+ libsecret-1-dev,
+ libkirigami-dev (>= 6.0.0),
+ libkf6i18n-dev (>= 6.0.0),
+ libkf6coreaddons-dev (>= 6.0.0),
+ libkf6config-dev (>= 6.0.0),
+ libkf6notifications-dev (>= 6.0.0),
+ libkf6qqc2desktopstyle-dev (>= 6.0.0)
+Standards-Version: 4.7.0
+Homepage: https://github.com/kumararajakt/finly-desktop
+Rules-Requires-Root: no
+
+Package: finly-desktop
+Architecture: any
+Depends:
+ ${shlibs:Depends},
+ ${misc:Depends},
+ libqt6sql6-sqlite,
+ qt6-svg-plugins,
+ qml6-module-qtquick,
+ qml6-module-qtquick-controls,
+ qml6-module-qtquick-dialogs,
+ qml6-module-qtquick-layouts,
+ qml6-module-qtquick-window
+Provides: finly
+Conflicts: finly-desktop-kirigami
+Replaces: finly-desktop-kirigami
+Description: Local-first personal finance manager (Pure Qt 6 QML)
+ Finly is a local-first personal finance manager built with Qt 6 and SQLite.
+ Track accounts, transactions, transfers, budgets, categories, and personal
+ loans with optional AI assistance.
+ .
+ This package provides the pure Qt 6 QML edition with no KDE Frameworks
+ dependencies.
+
+Package: finly-desktop-kirigami
+Architecture: any
+Depends:
+ ${shlibs:Depends},
+ ${misc:Depends},
+ libqt6sql6-sqlite,
+ qt6-svg-plugins,
+ qml6-module-qtquick,
+ qml6-module-qtquick-controls,
+ qml6-module-qtquick-dialogs,
+ qml6-module-qtquick-layouts,
+ qml6-module-qtquick-window,
+ qml6-module-org-kde-kirigami,
+ qml6-module-org-kde-desktop,
+ kf6-breeze-icon-theme | breeze-icon-theme
+Recommends:
+ kde-style-breeze
+Provides: finly
+Conflicts: finly-desktop
+Replaces: finly-desktop
+Description: Local-first personal finance manager (KDE Kirigami)
+ Finly is a local-first personal finance manager built with Qt 6 and SQLite.
+ Track accounts, transactions, transfers, budgets, categories, and personal
+ loans with optional AI assistance.
+ .
+ This package provides the KDE Kirigami edition with KDE Frameworks 6
+ integration.

@@ -1,0 +1,5 @@
+finly-desktop (0.4.2) unstable; urgency=medium
+
+  * Initial Debian packaging for finly-desktop and finly-desktop-kirigami.
+
+ -- Finly Contributors <kumararaja.kt@gmail.com>  Wed, 30 Dec 2026 19:46:06 +0530
